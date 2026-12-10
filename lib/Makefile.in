@@ -266,16 +266,16 @@ am__libhawk_la_SOURCES_DIST = hawk.h hawk-arr.h hawk-aux.h hawk-chr.h \
 	hawk-pac1.h hawk-pio.h hawk-po.h hawk-skad.h hawk-utl.h \
 	hawk-sed.h hawk-sh.h hawk-sha1.h hawk-sha256.h hawk-sio.h \
 	hawk-str.h hawk-tio.h hawk-tre.h hawk-upac.h hawk-xma.h \
-	Hawk.hpp Hawk-Sed.hpp arr.c aux.c big5.c big5.h chr.c cstack.c \
+	Hawk.hpp Hawk-Sed.hpp arr.c big5.c big5.h chr.c cstack.c \
 	cut-prv.h cut.c dir.c ecs-imp.h ecs.c err-prv.h err.c \
 	err-sys.c fmt-imp.h fmt.c fnc-prv.h fnc.c gbk.c gbk.h gem.c \
 	gem-glob.c gem-nwif.c gem-nwif2.c hawk-prv.h hawk.c htb.c \
 	idmap-imp.h jis0208.c jis0208.h json.c json-prv.h m4.c \
 	ksc5601.c ksc5601.h md5.c mux.c mus.c mb8.c misc-imp.h \
 	misc-prv.h misc.c parse-prv.h parse.c po-cat.c rbt.c rec.c \
-	rgx.c rex.c rex-prv.h rex-imp.h rio-prv.h rio.c run-prv.h \
-	run.c sed-prv.h sed.c sh-prv.h sh.c sha1.c sha256.c skad-prv.h \
-	skad.c tre-prv.h tre-ast.c tre-ast.h tre-compile.c \
+	rgx.c rex.c rex-prv.h rex-imp.h rio-prv.h rio.c run-aux.c \
+	run-prv.h run.c sed-prv.h sed.c sh-prv.h sh.c sha1.c sha256.c \
+	skad-prv.h skad.c tre-prv.h tre-ast.c tre-ast.h tre-compile.c \
 	tre-compile.h tre-match-bt.c tre-match-pa.c tre-match-ut.h \
 	tre-mem.c tre-mem.h tre-parse.c tre-parse.h tre-stack.h \
 	tre-stack.c tre.c tree-prv.h tree.c uch-prop.h uch-case.h \
@@ -323,39 +323,38 @@ am__dirstamp = $(am__leading_dot)dirstamp
 @ENABLE_MOD_MUS_STATIC_TRUE@am__objects_15 =  \
 @ENABLE_MOD_MUS_STATIC_TRUE@	../mod/libhawk_la-mod-mus.lo
 am_libhawk_la_OBJECTS = $(am__objects_2) libhawk_la-arr.lo \
-	libhawk_la-aux.lo libhawk_la-big5.lo libhawk_la-chr.lo \
-	libhawk_la-cstack.lo libhawk_la-cut.lo libhawk_la-dir.lo \
-	libhawk_la-ecs.lo libhawk_la-err.lo libhawk_la-err-sys.lo \
-	libhawk_la-fmt.lo libhawk_la-fnc.lo libhawk_la-gbk.lo \
-	libhawk_la-gem.lo libhawk_la-gem-glob.lo \
-	libhawk_la-gem-nwif.lo libhawk_la-gem-nwif2.lo \
-	libhawk_la-hawk.lo libhawk_la-htb.lo libhawk_la-jis0208.lo \
-	libhawk_la-json.lo libhawk_la-m4.lo libhawk_la-ksc5601.lo \
-	libhawk_la-md5.lo libhawk_la-mux.lo libhawk_la-mus.lo \
-	libhawk_la-mb8.lo libhawk_la-misc.lo libhawk_la-parse.lo \
-	libhawk_la-po-cat.lo libhawk_la-rbt.lo libhawk_la-rec.lo \
-	libhawk_la-rgx.lo libhawk_la-rex.lo libhawk_la-rio.lo \
-	libhawk_la-run.lo libhawk_la-sed.lo libhawk_la-sh.lo \
-	libhawk_la-sha1.lo libhawk_la-sha256.lo libhawk_la-skad.lo \
-	libhawk_la-tre-ast.lo libhawk_la-tre-compile.lo \
-	libhawk_la-tre-match-bt.lo libhawk_la-tre-match-pa.lo \
-	libhawk_la-tre-mem.lo libhawk_la-tre-parse.lo \
-	libhawk_la-tre-stack.lo libhawk_la-tre.lo libhawk_la-tree.lo \
-	libhawk_la-utf16.lo libhawk_la-utf8.lo libhawk_la-utl-ass.lo \
-	libhawk_la-utl-b64.lo libhawk_la-utl-cmgr.lo \
-	libhawk_la-utl-rnd.lo libhawk_la-utl-sort.lo \
-	libhawk_la-utl-str.lo libhawk_la-utl-sys.lo \
-	libhawk_la-utl-xstr.lo libhawk_la-utl.lo libhawk_la-val.lo \
-	libhawk_la-xma.lo libhawk_la-cli.lo libhawk_la-fio.lo \
-	libhawk_la-mtx.lo libhawk_la-pio.lo libhawk_la-sio.lo \
-	libhawk_la-tio.lo libhawk_la-std.lo libhawk_la-std-cut.lo \
-	libhawk_la-std-json.lo libhawk_la-std-m4.lo \
-	libhawk_la-std-mus.lo libhawk_la-std-sh.lo \
-	libhawk_la-std-sed.lo $(am__objects_3) $(am__objects_4) \
-	$(am__objects_5) $(am__objects_6) $(am__objects_7) \
-	$(am__objects_8) $(am__objects_9) $(am__objects_10) \
-	$(am__objects_11) $(am__objects_12) $(am__objects_13) \
-	$(am__objects_14) $(am__objects_15)
+	libhawk_la-big5.lo libhawk_la-chr.lo libhawk_la-cstack.lo \
+	libhawk_la-cut.lo libhawk_la-dir.lo libhawk_la-ecs.lo \
+	libhawk_la-err.lo libhawk_la-err-sys.lo libhawk_la-fmt.lo \
+	libhawk_la-fnc.lo libhawk_la-gbk.lo libhawk_la-gem.lo \
+	libhawk_la-gem-glob.lo libhawk_la-gem-nwif.lo \
+	libhawk_la-gem-nwif2.lo libhawk_la-hawk.lo libhawk_la-htb.lo \
+	libhawk_la-jis0208.lo libhawk_la-json.lo libhawk_la-m4.lo \
+	libhawk_la-ksc5601.lo libhawk_la-md5.lo libhawk_la-mux.lo \
+	libhawk_la-mus.lo libhawk_la-mb8.lo libhawk_la-misc.lo \
+	libhawk_la-parse.lo libhawk_la-po-cat.lo libhawk_la-rbt.lo \
+	libhawk_la-rec.lo libhawk_la-rgx.lo libhawk_la-rex.lo \
+	libhawk_la-rio.lo libhawk_la-run-aux.lo libhawk_la-run.lo \
+	libhawk_la-sed.lo libhawk_la-sh.lo libhawk_la-sha1.lo \
+	libhawk_la-sha256.lo libhawk_la-skad.lo libhawk_la-tre-ast.lo \
+	libhawk_la-tre-compile.lo libhawk_la-tre-match-bt.lo \
+	libhawk_la-tre-match-pa.lo libhawk_la-tre-mem.lo \
+	libhawk_la-tre-parse.lo libhawk_la-tre-stack.lo \
+	libhawk_la-tre.lo libhawk_la-tree.lo libhawk_la-utf16.lo \
+	libhawk_la-utf8.lo libhawk_la-utl-ass.lo libhawk_la-utl-b64.lo \
+	libhawk_la-utl-cmgr.lo libhawk_la-utl-rnd.lo \
+	libhawk_la-utl-sort.lo libhawk_la-utl-str.lo \
+	libhawk_la-utl-sys.lo libhawk_la-utl-xstr.lo libhawk_la-utl.lo \
+	libhawk_la-val.lo libhawk_la-xma.lo libhawk_la-cli.lo \
+	libhawk_la-fio.lo libhawk_la-mtx.lo libhawk_la-pio.lo \
+	libhawk_la-sio.lo libhawk_la-tio.lo libhawk_la-std.lo \
+	libhawk_la-std-cut.lo libhawk_la-std-json.lo \
+	libhawk_la-std-m4.lo libhawk_la-std-mus.lo \
+	libhawk_la-std-sh.lo libhawk_la-std-sed.lo $(am__objects_3) \
+	$(am__objects_4) $(am__objects_5) $(am__objects_6) \
+	$(am__objects_7) $(am__objects_8) $(am__objects_9) \
+	$(am__objects_10) $(am__objects_11) $(am__objects_12) \
+	$(am__objects_13) $(am__objects_14) $(am__objects_15)
 libhawk_la_OBJECTS = $(am_libhawk_la_OBJECTS)
 AM_V_P = $(am__v_P_@AM_V@)
 am__v_P_ = $(am__v_P_@AM_DEFAULT_V@)
@@ -387,8 +386,8 @@ am__depfiles_remade = ../mod/$(DEPDIR)/libhawk_la-mod-digest.Plo \
 	./$(DEPDIR)/libhawk_la-Hawk.Plo ./$(DEPDIR)/libhawk_la-Sed.Plo \
 	./$(DEPDIR)/libhawk_la-Std-Sed.Plo \
 	./$(DEPDIR)/libhawk_la-Std.Plo ./$(DEPDIR)/libhawk_la-arr.Plo \
-	./$(DEPDIR)/libhawk_la-aux.Plo ./$(DEPDIR)/libhawk_la-big5.Plo \
-	./$(DEPDIR)/libhawk_la-chr.Plo ./$(DEPDIR)/libhawk_la-cli.Plo \
+	./$(DEPDIR)/libhawk_la-big5.Plo ./$(DEPDIR)/libhawk_la-chr.Plo \
+	./$(DEPDIR)/libhawk_la-cli.Plo \
 	./$(DEPDIR)/libhawk_la-cstack.Plo \
 	./$(DEPDIR)/libhawk_la-cut.Plo ./$(DEPDIR)/libhawk_la-dir.Plo \
 	./$(DEPDIR)/libhawk_la-ecs.Plo \
@@ -417,9 +416,10 @@ am__depfiles_remade = ../mod/$(DEPDIR)/libhawk_la-mod-digest.Plo \
 	./$(DEPDIR)/libhawk_la-po-cat.Plo \
 	./$(DEPDIR)/libhawk_la-rbt.Plo ./$(DEPDIR)/libhawk_la-rec.Plo \
 	./$(DEPDIR)/libhawk_la-rex.Plo ./$(DEPDIR)/libhawk_la-rgx.Plo \
-	./$(DEPDIR)/libhawk_la-rio.Plo ./$(DEPDIR)/libhawk_la-run.Plo \
-	./$(DEPDIR)/libhawk_la-sed.Plo ./$(DEPDIR)/libhawk_la-sh.Plo \
-	./$(DEPDIR)/libhawk_la-sha1.Plo \
+	./$(DEPDIR)/libhawk_la-rio.Plo \
+	./$(DEPDIR)/libhawk_la-run-aux.Plo \
+	./$(DEPDIR)/libhawk_la-run.Plo ./$(DEPDIR)/libhawk_la-sed.Plo \
+	./$(DEPDIR)/libhawk_la-sh.Plo ./$(DEPDIR)/libhawk_la-sha1.Plo \
 	./$(DEPDIR)/libhawk_la-sha256.Plo \
 	./$(DEPDIR)/libhawk_la-sio.Plo ./$(DEPDIR)/libhawk_la-skad.Plo \
 	./$(DEPDIR)/libhawk_la-std-cut.Plo \
@@ -750,16 +750,16 @@ pkginclude_HEADERS = hawk.h hawk-arr.h hawk-aux.h hawk-chr.h \
 	hawk-str.h hawk-tio.h hawk-tre.h hawk-upac.h hawk-xma.h \
 	$(am__append_7)
 pkglib_LTLIBRARIES = libhawk.la $(am__append_11)
-libhawk_la_SOURCES = $(pkginclude_HEADERS) arr.c aux.c big5.c big5.h \
-	chr.c cstack.c cut-prv.h cut.c dir.c ecs-imp.h ecs.c err-prv.h \
-	err.c err-sys.c fmt-imp.h fmt.c fnc-prv.h fnc.c gbk.c gbk.h \
-	gem.c gem-glob.c gem-nwif.c gem-nwif2.c hawk-prv.h hawk.c \
-	htb.c idmap-imp.h jis0208.c jis0208.h json.c json-prv.h m4.c \
+libhawk_la_SOURCES = $(pkginclude_HEADERS) arr.c big5.c big5.h chr.c \
+	cstack.c cut-prv.h cut.c dir.c ecs-imp.h ecs.c err-prv.h err.c \
+	err-sys.c fmt-imp.h fmt.c fnc-prv.h fnc.c gbk.c gbk.h gem.c \
+	gem-glob.c gem-nwif.c gem-nwif2.c hawk-prv.h hawk.c htb.c \
+	idmap-imp.h jis0208.c jis0208.h json.c json-prv.h m4.c \
 	ksc5601.c ksc5601.h md5.c mux.c mus.c mb8.c misc-imp.h \
 	misc-prv.h misc.c parse-prv.h parse.c po-cat.c rbt.c rec.c \
-	rgx.c rex.c rex-prv.h rex-imp.h rio-prv.h rio.c run-prv.h \
-	run.c sed-prv.h sed.c sh-prv.h sh.c sha1.c sha256.c skad-prv.h \
-	skad.c tre-prv.h tre-ast.c tre-ast.h tre-compile.c \
+	rgx.c rex.c rex-prv.h rex-imp.h rio-prv.h rio.c run-aux.c \
+	run-prv.h run.c sed-prv.h sed.c sh-prv.h sh.c sha1.c sha256.c \
+	skad-prv.h skad.c tre-prv.h tre-ast.c tre-ast.h tre-compile.c \
 	tre-compile.h tre-match-bt.c tre-match-pa.c tre-match-ut.h \
 	tre-mem.c tre-mem.h tre-parse.c tre-parse.h tre-stack.h \
 	tre-stack.c tre.c tree-prv.h tree.c uch-prop.h uch-case.h \
@@ -975,7 +975,6 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libhawk_la-Std-Sed.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libhawk_la-Std.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libhawk_la-arr.Plo@am__quote@ # am--include-marker
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libhawk_la-aux.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libhawk_la-big5.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libhawk_la-chr.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libhawk_la-cli.Plo@am__quote@ # am--include-marker
@@ -1017,6 +1016,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libhawk_la-rex.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libhawk_la-rgx.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libhawk_la-rio.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libhawk_la-run-aux.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libhawk_la-run.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libhawk_la-sed.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libhawk_la-sh.Plo@am__quote@ # am--include-marker
@@ -1122,13 +1122,6 @@ libhawk_la-arr.lo: arr.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='arr.c' object='libhawk_la-arr.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libhawk_la_CPPFLAGS) $(CPPFLAGS) $(libhawk_la_CFLAGS) $(CFLAGS) -c -o libhawk_la-arr.lo `test -f 'arr.c' || echo '$(srcdir)/'`arr.c
-
-libhawk_la-aux.lo: aux.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libhawk_la_CPPFLAGS) $(CPPFLAGS) $(libhawk_la_CFLAGS) $(CFLAGS) -MT libhawk_la-aux.lo -MD -MP -MF $(DEPDIR)/libhawk_la-aux.Tpo -c -o libhawk_la-aux.lo `test -f 'aux.c' || echo '$(srcdir)/'`aux.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libhawk_la-aux.Tpo $(DEPDIR)/libhawk_la-aux.Plo
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='aux.c' object='libhawk_la-aux.lo' libtool=yes @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libhawk_la_CPPFLAGS) $(CPPFLAGS) $(libhawk_la_CFLAGS) $(CFLAGS) -c -o libhawk_la-aux.lo `test -f 'aux.c' || echo '$(srcdir)/'`aux.c
 
 libhawk_la-big5.lo: big5.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libhawk_la_CPPFLAGS) $(CPPFLAGS) $(libhawk_la_CFLAGS) $(CFLAGS) -MT libhawk_la-big5.lo -MD -MP -MF $(DEPDIR)/libhawk_la-big5.Tpo -c -o libhawk_la-big5.lo `test -f 'big5.c' || echo '$(srcdir)/'`big5.c
@@ -1360,6 +1353,13 @@ libhawk_la-rio.lo: rio.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='rio.c' object='libhawk_la-rio.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libhawk_la_CPPFLAGS) $(CPPFLAGS) $(libhawk_la_CFLAGS) $(CFLAGS) -c -o libhawk_la-rio.lo `test -f 'rio.c' || echo '$(srcdir)/'`rio.c
+
+libhawk_la-run-aux.lo: run-aux.c
+@am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libhawk_la_CPPFLAGS) $(CPPFLAGS) $(libhawk_la_CFLAGS) $(CFLAGS) -MT libhawk_la-run-aux.lo -MD -MP -MF $(DEPDIR)/libhawk_la-run-aux.Tpo -c -o libhawk_la-run-aux.lo `test -f 'run-aux.c' || echo '$(srcdir)/'`run-aux.c
+@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libhawk_la-run-aux.Tpo $(DEPDIR)/libhawk_la-run-aux.Plo
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='run-aux.c' object='libhawk_la-run-aux.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libhawk_la_CPPFLAGS) $(CPPFLAGS) $(libhawk_la_CFLAGS) $(CFLAGS) -c -o libhawk_la-run-aux.lo `test -f 'run-aux.c' || echo '$(srcdir)/'`run-aux.c
 
 libhawk_la-run.lo: run.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libhawk_la_CPPFLAGS) $(CPPFLAGS) $(libhawk_la_CFLAGS) $(CFLAGS) -MT libhawk_la-run.lo -MD -MP -MF $(DEPDIR)/libhawk_la-run.Tpo -c -o libhawk_la-run.lo `test -f 'run.c' || echo '$(srcdir)/'`run.c
@@ -1984,7 +1984,6 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libhawk_la-Std-Sed.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-Std.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-arr.Plo
-	-rm -f ./$(DEPDIR)/libhawk_la-aux.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-big5.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-chr.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-cli.Plo
@@ -2026,6 +2025,7 @@ distclean: distclean-am
 	-rm -f ./$(DEPDIR)/libhawk_la-rex.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-rgx.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-rio.Plo
+	-rm -f ./$(DEPDIR)/libhawk_la-run-aux.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-run.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-sed.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-sh.Plo
@@ -2129,7 +2129,6 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libhawk_la-Std-Sed.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-Std.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-arr.Plo
-	-rm -f ./$(DEPDIR)/libhawk_la-aux.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-big5.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-chr.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-cli.Plo
@@ -2171,6 +2170,7 @@ maintainer-clean: maintainer-clean-am
 	-rm -f ./$(DEPDIR)/libhawk_la-rex.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-rgx.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-rio.Plo
+	-rm -f ./$(DEPDIR)/libhawk_la-run-aux.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-run.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-sed.Plo
 	-rm -f ./$(DEPDIR)/libhawk_la-sh.Plo

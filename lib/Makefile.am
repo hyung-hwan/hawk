@@ -103,7 +103,6 @@ pkglib_LTLIBRARIES = libhawk.la
 libhawk_la_SOURCES = \
 	$(pkginclude_HEADERS) \
 	arr.c \
-	aux.c \
 	big5.c \
 	big5.h \
 	chr.c \
@@ -155,6 +154,7 @@ libhawk_la_SOURCES = \
 	rex-imp.h \
 	rio-prv.h \
 	rio.c \
+	run-aux.c \
 	run-prv.h \
 	run.c \
 	sed-prv.h \
