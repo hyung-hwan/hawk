@@ -1,7 +1,9 @@
 #include <hawk-cmn.h>
 #include <locale.h>
 #include <wchar.h>
-#include <wctype.h>
+#if defined(HAVE_WCTYPE_H)
+#	include <wctype.h>
+#endif
 #include <stdio.h>
 #include <stddef.h>
 #include <stdlib.h>
