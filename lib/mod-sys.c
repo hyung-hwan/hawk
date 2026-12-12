@@ -4664,6 +4664,27 @@ static int is_mktime_before_epoch_zero (const struct tm* input)
 }
 #endif
 
+#if !defined(_WIN32) || defined(HAVE_TIMELOCAL)
+/* tell if a calendar normalized by mktime() is that of the timestamp -1.
+ * some old implementations (e.g. sco openserver 5) return -1 on overflow
+ * without preserving tm_wday or setting errno, leaving a meaningless calendar
+ * in tm. a successful conversion to -1 leaves the calendar of localtime(-1). */
+static int is_mktime_minus_one (const struct tm* tm)
+{
+	time_t t = (time_t)-1;
+	struct tm* lt;
+#if defined(HAVE_LOCALTIME_R)
+	struct tm ltm;
+	lt = localtime_r(&t, &ltm);
+#else
+	lt = localtime(&t);
+#endif
+	return lt && lt->tm_year == tm->tm_year && lt->tm_mon == tm->tm_mon &&
+	       lt->tm_mday == tm->tm_mday && lt->tm_hour == tm->tm_hour &&
+	       lt->tm_min == tm->tm_min && lt->tm_sec == tm->tm_sec;
+}
+#endif
+
 static int fnc_mktime (hawk_rtx_t* rtx, const hawk_fnc_info_t* fi)
 {
 	hawk_ntime_t nt;
@@ -4740,7 +4761,7 @@ static int fnc_mktime (hawk_rtx_t* rtx, const hawk_fnc_info_t* fi)
 	#if defined(_WIN32) && !defined(HAVE_TIMELOCAL)
 		failed = (t == (time_t)-1);
 	#else
-		failed = (t == (time_t)-1 && tm.tm_wday == -1);
+		failed = (t == (time_t)-1 && (tm.tm_wday == -1 || !is_mktime_minus_one(&tm)));
 	#endif
 		if (failed)
 		{

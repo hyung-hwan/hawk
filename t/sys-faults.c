@@ -1380,6 +1380,14 @@ static time_t test_mktime (struct tm* tm)
 			}
 		}
 	#endif
+		if ((mktime_mode == 2 || mktime_mode == 5) && minus_one == (time_t)-1)
+		{
+			/* a successful conversion also normalizes the calendar to that of
+			 * the result. mod-sys.c relies on it where tm_wday is not a
+			 * reliable failure indicator. */
+			struct tm* lt = localtime(&minus_one);
+			if (lt) *tm = *lt;
+		}
 		if (mktime_mode == 2) return minus_one;
 		if (mktime_mode == 5) { errno = ENOENT; return minus_one; }
 		/* A successful conversion must ignore errno even if libc leaves it set. */

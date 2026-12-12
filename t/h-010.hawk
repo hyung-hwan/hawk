@@ -81,6 +81,13 @@ function main ()
 	tap_ensure (r, sys::RC_EINVAL, @SCRIPTNAME, @SCRIPTLINE);
 
 	badpid = sys::getpid() + 999990; ## hopefully, this doesn't exist during the test run
+	if (sys::kill(badpid, 0) == sys::RC_EINVAL)
+	{
+		## pid_t is too narrow for it (e.g. 16-bit on sco openserver 5).
+		## look for an unused process id within the range instead.
+		## signal 0 only checks the existence of the process.
+		for (badpid = 32767; badpid > 1 && sys::kill(badpid, 0) != sys::RC_ESYSERR; badpid--);
+	}
 	r = sys::kill(badpid, sys::SIGINT);
 	tap_ensure (r, sys::RC_ESYSERR, @SCRIPTNAME, @SCRIPTLINE);
 

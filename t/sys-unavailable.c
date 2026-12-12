@@ -7,6 +7,10 @@
 #if !defined(_WIN32) && !defined(__OS2__) && !defined(__DOS__)
 #include "syscall.h"
 #include <termios.h>
+/* some systems (e.g. sco openserver 5) define the wait-status macros in
+ * <stdlib.h> too. include it here so that the later inclusion by mod-sys.c
+ * does not define them again after they are undefined below. */
+#include <stdlib.h>
 #endif
 
 /* Include native headers before undefining their wait-status macros, so the

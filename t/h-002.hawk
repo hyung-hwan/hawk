@@ -684,8 +684,17 @@ function main()
 
 	{
 		@local a, b, c, d;
-		sys::pack(a, ">hhl", 1, 2, 3);
-		tap_ensure (a === @b"\x00\x01\x00\x02\x00\x00\x00\x00\x00\x00\x00\x03", 1, @SCRIPTNAME, @SCRIPTLINE);
+		if (sys::SIZEOF_INTMAX >= 8)
+		{
+			sys::pack(a, ">hhl", 1, 2, 3);
+			tap_ensure (a === @b"\x00\x01\x00\x02\x00\x00\x00\x00\x00\x00\x00\x03", 1, @SCRIPTNAME, @SCRIPTLINE);
+		}
+		else
+		{
+			## the 64-bit specifiers are unavailable without a 64-bit integer
+			## type (e.g. cc on sco openserver 5)
+			tap_ensure (sys::pack(a, ">hhl", 1, 2, 3), sys::RC_EINVAL, @SCRIPTNAME, @SCRIPTLINE);
+		}
 
 		sys::pack(a, ">ciI", @b'*', 0x12131415, 0x22334455);
 		tap_ensure (a === @b"*\x12\x13\x14\x15\x22\x33\x44\x55", 1, @SCRIPTNAME, @SCRIPTLINE);
