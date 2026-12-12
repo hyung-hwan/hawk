@@ -266,8 +266,14 @@ int main (void)
 
 		for (n = 0; n < HAWK_COUNTOF(cases); n++)
 		{
-			failing_input_t in = { cases[n].prefix, HAWK_EIOERR, 0, 0 };
+			failing_input_t in;
 			int before = a.calls;
+
+			/* C89 compilers reject non-constant aggregate initializers */
+			in.ptr = cases[n].prefix;
+			in.errnum = HAWK_EIOERR;
+			in.failures = 0;
+			in.nul = 0;
 
 			OK(hawk_sh_exec(one, failing_input, &in) < 0 && in.failures == 1 && a.calls == before &&
 			   hawk_sh_geterrnum(one) == HAWK_EIOERR && hawk_sh_geterrloc(one)->line == 77 &&
@@ -304,9 +310,13 @@ int main (void)
 
 	for (i = 1; i <= 130; i++)
 	{
-		allocator_t state = { 0, i, 0, 0 };
-		hawk_mmgr_t mmgr = { allocate, reallocate, deallocate, &state };
-		hawk_sh_t* sh = hawk_sh_open(&mmgr, 0, HAWK_NULL, HAWK_NULL);
+		allocator_t state = { 0, 0, 0, 0 };
+		hawk_mmgr_t mmgr = { allocate, reallocate, deallocate, HAWK_NULL };
+		hawk_sh_t* sh;
+
+		state.fail = i;
+		mmgr.ctx = &state;
+		sh = hawk_sh_open(&mmgr, 0, HAWK_NULL, HAWK_NULL);
 		if (sh) { hawk_sh_setprm(sh, &prm, &a); hawk_sh_execbcs(sh, "addcmd copy /bin/cat; x a 2>file | y <<EOF\nbody\nEOF\n"); hawk_sh_close(sh); }
 		if (state.live) leaks++;
 	}
@@ -315,9 +325,13 @@ int main (void)
 	leaks = 0;
 	for (i = 1; i <= 130; i++)
 	{
-		allocator_t state = { 0, i, 0, 1 };
-		hawk_mmgr_t mmgr = { allocate, reallocate, deallocate, &state };
-		hawk_sh_t* sh = hawk_sh_open(&mmgr, 0, HAWK_NULL, HAWK_NULL);
+		allocator_t state = { 0, 0, 0, 1 };
+		hawk_mmgr_t mmgr = { allocate, reallocate, deallocate, HAWK_NULL };
+		hawk_sh_t* sh;
+
+		state.fail = i;
+		mmgr.ctx = &state;
+		sh = hawk_sh_open(&mmgr, 0, HAWK_NULL, HAWK_NULL);
 
 		if (sh)
 		{

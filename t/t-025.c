@@ -463,10 +463,11 @@ done:
 int main (void)
 {
 	allocator_t a;
-	hawk_mmgr_t mmgr = { allocate, reallocate, deallocate, &a };
+	hawk_mmgr_t mmgr = { allocate, reallocate, deallocate, HAWK_NULL };
 	hawk_t* hawk;
 	hawk_oow_t baseline;
 
+	mmgr.ctx = &a; /* C89 rejects a non-constant aggregate initializer */
 	HAWK_MEMSET(&a, 0, HAWK_SIZEOF(a));
 	no_plan();
 	hawk = hawk_openstdwithmmgr(&mmgr, 0, HAWK_NULL, HAWK_NULL);

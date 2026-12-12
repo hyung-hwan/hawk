@@ -82,7 +82,15 @@ ever_failed=0
 ## [NOTE]
 ##   some old mktemp(e.g mktemp 1.5 on rhel 2.1) always required the template. 
 ##   these days, newer ones don't need it.
-partfile=`mktemp tmp.XXXXXXXXXX`
+##   some systems(e.g. sco openserver 5) have no mktemp at all, and their
+##   shells may lack 'command -v' to check for it. try mktemp and fall back
+##   to a name based on the process id if it produces nothing.
+partfile=`mktemp tmp.XXXXXXXXXX 2>/dev/null`
+if [ -z "$partfile" ]
+then
+	partfile="tmp.$$"
+	rm -f "$partfile"
+fi
 partno=0
 partlines=0
 > "$partfile"
@@ -100,7 +108,9 @@ do
 		partlines=0
 		> "$partfile"
 	else
-		echo "$line" >> "$partfile"
+		## some shells' echo (e.g. ksh on sco openserver 5) expand escape
+		## sequences like \n in the argument. printf writes the line as is.
+		printf '%s\n' "$line" >> "$partfile"
 		partlines=`expr $partlines + 1`
 	fi
 done < "$script"

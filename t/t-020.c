@@ -309,12 +309,13 @@ static void allocation_failures (void)
 	hawk_mus_t* seed;
 	hawk_mus_t* mus;
 	allocator_t allocator;
-	hawk_mmgr_t mmgr = { alloc, realloc_mem, free_mem, &allocator };
+	hawk_mmgr_t mmgr = { alloc, realloc_mem, free_mem, HAWK_NULL };
 	io_t state;
 	const spec_t* fixture = HAWK_NULL;
 	hawk_oow_t i;
 	int pass, fail, n, good, failed = 0;
 
+	mmgr.ctx = &allocator; /* C89 rejects a non-constant aggregate initializer */
 	seed = hawk_mus_openstd(0, HAWK_NULL);
 	if (!seed) { bail_out("cannot open allocator seed"); return; }
 	allocator.real = hawk_mus_getmmgr(seed);

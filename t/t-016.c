@@ -123,6 +123,14 @@ static int get_clock (hawk_ntime_t* time)
 #endif
 }
 
+static hawk_mux_token_t tok (hawk_uint32_t n)
+{
+	/* a token using both halves to verify that all of it round-trips */
+	hawk_mux_token_t t;
+	HAWK_MUX_TOKEN_SET(t, 0xfedcba98, 0x76543210 + n);
+	return t;
+}
+
 static void exercise_backend (hawk_mux_backend_t backend)
 {
 	memory_t memory;
@@ -131,13 +139,15 @@ static void exercise_backend (hawk_mux_backend_t backend)
 	hawk_errinf_t errinf;
 	hawk_mux_evt_t ev[8], saved;
 	hawk_mux_hnd_t pair[2], other[2];
-	hawk_uint64_t token = ((hawk_uint64_t)0xfedcba98 << 32) | 0x76543210;
+	hawk_mux_token_t token, zero_token;
 	hawk_ntime_t zero = { 0, 0 };
 	hawk_ntime_t invalid = { 0, HAWK_NSECS_PER_SEC };
 	hawk_bch_t ch;
 	hawk_ooi_t n;
 	int i, found;
 
+	token = tok(0);
+	HAWK_MUX_TOKEN_CLEAR(zero_token);
 	memory.fail_after = -1;
 	memory.live = 0;
 	mmgr.alloc = alloc_mem;
@@ -182,54 +192,54 @@ static void exercise_backend (hawk_mux_backend_t backend)
 	   hawk_gem_geterrnum(hawk_mux_getgem(mux)) == HAWK_ENOMEM, "allocation failure leaves ADD uncommitted");
 	memory.fail_after = -1;
 	OK(hawk_mux_ctl(mux, HAWK_MUX_ADD, pair[0], HAWK_MUX_IN, token) == 0, "retry ADD after allocation failure");
-	OK(hawk_mux_ctl(mux, HAWK_MUX_ADD, pair[0], HAWK_MUX_IN, token + 1) <= -1 &&
+	OK(hawk_mux_ctl(mux, HAWK_MUX_ADD, pair[0], HAWK_MUX_IN, tok(1)) <= -1 &&
 	   hawk_gem_geterrnum(hawk_mux_getgem(mux)) == HAWK_EEXIST, "duplicate ADD leaves original registration");
 	OK(hawk_mux_wait(mux, ev, HAWK_COUNTOF(ev), &zero) == 0, "idle read watch has no events");
 	n = send(pair[1], "A", 1, 0);
 	OK(n == 1, "make read watch ready");
 	if (n != 1) goto done;
 	n = hawk_mux_wait(mux, ev, HAWK_COUNTOF(ev), HAWK_NULL);
-	OK(n == 1 && ev[0].hnd == pair[0] && ev[0].token == token &&
+	OK(n == 1 && ev[0].hnd == pair[0] && HAWK_MUX_TOKEN_EQ(ev[0].token, token) &&
 	   (ev[0].mask & HAWK_MUX_IN), "infinite wait returns handle, mask and full 64-bit token");
 	saved = ev[0];
 	OK(hawk_mux_wait(mux, ev, HAWK_COUNTOF(ev), &zero) == 1, "level-triggered readiness persists");
 	OK(recv(pair[0], &ch, 1, 0) == 1 && ch == 'A', "consume input");
 	OK(hawk_mux_wait(mux, ev, HAWK_COUNTOF(ev), &zero) == 0, "consumed readiness disappears");
-	OK(hawk_mux_ctl(mux, HAWK_MUX_MOD, pair[0], HAWK_MUX_IN | HAWK_MUX_OUT | HAWK_MUX_ONESHOT, token + 1) == 0,
+	OK(hawk_mux_ctl(mux, HAWK_MUX_MOD, pair[0], HAWK_MUX_IN | HAWK_MUX_OUT | HAWK_MUX_ONESHOT, tok(1)) == 0,
 	   "modify mask and token and arm a one-shot");
 	n = send(pair[1], "B", 1, 0);
 	OK(n == 1, "make both directions ready");
 	if (n != 1) goto done;
 	n = hawk_mux_wait(mux, ev, HAWK_COUNTOF(ev), &zero);
-	OK(n == 1 && ev[0].token == token + 1 && (ev[0].mask & (HAWK_MUX_IN | HAWK_MUX_OUT)) ==
+	OK(n == 1 && HAWK_MUX_TOKEN_EQ(ev[0].token, tok(1)) && (ev[0].mask & (HAWK_MUX_IN | HAWK_MUX_OUT)) ==
 	   (HAWK_MUX_IN | HAWK_MUX_OUT), "merge read/write readiness into one registration event");
 	OK(hawk_mux_wait(mux, ev, HAWK_COUNTOF(ev), &zero) == 0, "one-shot disables the whole watch");
-	OK(hawk_mux_ctl(mux, HAWK_MUX_MOD, pair[0], HAWK_MUX_IN | HAWK_MUX_ONESHOT, token + 2) == 0 &&
-	   hawk_mux_wait(mux, ev, HAWK_COUNTOF(ev), &zero) == 1 && ev[0].token == token + 2,
+	OK(hawk_mux_ctl(mux, HAWK_MUX_MOD, pair[0], HAWK_MUX_IN | HAWK_MUX_ONESHOT, tok(2)) == 0 &&
+	   hawk_mux_wait(mux, ev, HAWK_COUNTOF(ev), &zero) == 1 && HAWK_MUX_TOKEN_EQ(ev[0].token, tok(2)),
 	   "MOD rearms consumed one-shot with new token");
-	OK(hawk_mux_ctl(mux, HAWK_MUX_DEL, pair[0], 0, 0) == 0, "delete consumed one-shot");
-	OK(hawk_mux_ctl(mux, HAWK_MUX_DEL, pair[0], 0, 0) <= -1, "delete missing registration fails");
-	OK(hawk_mux_ctl(mux, HAWK_MUX_ADD, pair[0], HAWK_MUX_IN, token + 3) == 0 &&
-	   hawk_mux_wait(mux, ev, HAWK_COUNTOF(ev), &zero) == 1 && ev[0].token == token + 3,
+	OK(hawk_mux_ctl(mux, HAWK_MUX_DEL, pair[0], 0, zero_token) == 0, "delete consumed one-shot");
+	OK(hawk_mux_ctl(mux, HAWK_MUX_DEL, pair[0], 0, zero_token) <= -1, "delete missing registration fails");
+	OK(hawk_mux_ctl(mux, HAWK_MUX_ADD, pair[0], HAWK_MUX_IN, tok(3)) == 0 &&
+	   hawk_mux_wait(mux, ev, HAWK_COUNTOF(ev), &zero) == 1 && HAWK_MUX_TOKEN_EQ(ev[0].token, tok(3)),
 	   "re-register descriptor without reviving old token");
-	OK(saved.hnd == pair[0] && saved.token == token && (saved.mask & HAWK_MUX_IN),
+	OK(saved.hnd == pair[0] && HAWK_MUX_TOKEN_EQ(saved.token, token) && (saved.mask & HAWK_MUX_IN),
 	   "copied event survives deletion and re-registration");
-	i = hawk_mux_ctl(mux, HAWK_MUX_ADD, other[0], HAWK_MUX_IN, token + 4);
+	i = hawk_mux_ctl(mux, HAWK_MUX_ADD, other[0], HAWK_MUX_IN, tok(4));
 	n = send(other[1], "C", 1, 0);
 	OK(i == 0 && n == 1, "add a second ready registration");
 	if (n != 1) goto done;
 	OK(hawk_mux_wait(mux, ev, 1, &zero) == 1, "respect caller event capacity");
-	OK(hawk_mux_ctl(mux, HAWK_MUX_DEL, pair[0], 0, 0) == 0, "delete first dense entry");
+	OK(hawk_mux_ctl(mux, HAWK_MUX_DEL, pair[0], 0, zero_token) == 0, "delete first dense entry");
 	n = hawk_mux_wait(mux, ev, HAWK_COUNTOF(ev), &zero);
-	OK(n == 1 && ev[0].hnd == other[0] && ev[0].token == token + 4,
+	OK(n == 1 && ev[0].hnd == other[0] && HAWK_MUX_TOKEN_EQ(ev[0].token, tok(4)),
 	   "remaining watch survives dense-array compaction");
-	OK(hawk_mux_ctl(mux, HAWK_MUX_MOD, other[0], HAWK_MUX_IN, token + 5) == 0 &&
-	   hawk_mux_wait(mux, ev, HAWK_COUNTOF(ev), &zero) == 1 && ev[0].token == token + 5,
+	OK(hawk_mux_ctl(mux, HAWK_MUX_MOD, other[0], HAWK_MUX_IN, tok(5)) == 0 &&
+	   hawk_mux_wait(mux, ev, HAWK_COUNTOF(ev), &zero) == 1 && HAWK_MUX_TOKEN_EQ(ev[0].token, tok(5)),
 	   "modify remaining entry after compaction");
 #if !defined(_WIN32)
 	if (backend == HAWK_MUX_BACKEND_SELECT)
 	{
-		OK(hawk_mux_ctl(mux, HAWK_MUX_ADD, FD_SETSIZE, HAWK_MUX_IN, 1) <= -1 &&
+		OK(hawk_mux_ctl(mux, HAWK_MUX_ADD, FD_SETSIZE, HAWK_MUX_IN, token) <= -1 &&
 		   hawk_gem_geterrnum(hawk_mux_getgem(mux)) == HAWK_EINVAL, "select guards FD_SETSIZE before FD_SET");
 	}
 #endif
@@ -252,11 +262,14 @@ static void exercise_failures (hawk_mux_backend_t backend)
 	hawk_errinf_t errinf;
 	hawk_mux_hnd_t pair[2];
 	hawk_mux_evt_t events[4];
+	hawk_mux_token_t token, zero_token;
 	hawk_ntime_t timeout = { 0, 1000 };
 	hawk_ntime_t start, finish;
 	hawk_ooi_t n;
 	int rc;
 
+	HAWK_MUX_TOKEN_SET(token, 0, 42);
+	HAWK_MUX_TOKEN_CLEAR(zero_token);
 	memory.fail_after = 0;
 	memory.live = 0;
 	mmgr.alloc = alloc_mem;
@@ -283,11 +296,11 @@ static void exercise_failures (hawk_mux_backend_t backend)
 #else
 	memory.fail_after = 1; /* map succeeds, watch allocation fails */
 #endif
-	rc = hawk_mux_ctl(mux, HAWK_MUX_ADD, pair[0], HAWK_MUX_IN, 42);
+	rc = hawk_mux_ctl(mux, HAWK_MUX_ADD, pair[0], HAWK_MUX_IN, token);
 	OK(rc <= -1 && hawk_gem_geterrnum(hawk_mux_getgem(mux)) == HAWK_ENOMEM,
 	   "failed second allocation preserves the grown descriptor map");
 	memory.fail_after = -1;
-	OK(hawk_mux_ctl(mux, HAWK_MUX_ADD, pair[0], HAWK_MUX_IN, 42) == 0, "retry after partial allocation growth");
+	OK(hawk_mux_ctl(mux, HAWK_MUX_ADD, pair[0], HAWK_MUX_IN, token) == 0, "retry after partial allocation growth");
 	rc = send(pair[1], "D", 1, 0);
 	OK(rc == 1, "make failure-test watch ready");
 	if (rc != 1) goto done;
@@ -297,9 +310,9 @@ static void exercise_failures (hawk_mux_backend_t backend)
 	else OK(n <= -1 && hawk_gem_geterrnum(hawk_mux_getgem(mux)) == HAWK_ENOMEM,
 	   "failed event allocation preserves the registration");
 	memory.fail_after = -1;
-	OK(hawk_mux_wait(mux, events, HAWK_COUNTOF(events), &timeout) == 1 && events[0].token == 42,
+	OK(hawk_mux_wait(mux, events, HAWK_COUNTOF(events), &timeout) == 1 && HAWK_MUX_TOKEN_EQ(events[0].token, token),
 	   "retry wait after allocation failure");
-	OK(hawk_mux_ctl(mux, HAWK_MUX_DEL, pair[0], 0, 0) == 0, "remove ready watch");
+	OK(hawk_mux_ctl(mux, HAWK_MUX_DEL, pair[0], 0, zero_token) == 0, "remove ready watch");
 	/* Use a sub-millisecond duration and verify it was not truncated to a
 	 * nonblocking wait. Scheduling may lengthen it; it must not shorten it. */
 	timeout.nsec = 500000;

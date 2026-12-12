@@ -65,7 +65,7 @@ static int equals (hawk_rtx_t* rtx, hawk_val_t* val, const hawk_rtx_valrepr_opt_
 int main (void)
 {
 	allocator_t a = { 0, 0, 0, 0, 0 };
-	hawk_mmgr_t mmgr = { allocate, reallocate, deallocate, &a };
+	hawk_mmgr_t mmgr = { allocate, reallocate, deallocate, HAWK_NULL };
 	hawk_t* hawk;
 	hawk_rtx_t* rtx;
 	hawk_val_t* arr;
@@ -79,6 +79,7 @@ int main (void)
 	hawk_oow_t i, j, baseline, count;
 	int n, good;
 
+	mmgr.ctx = &a; /* C89 rejects a non-constant aggregate initializer */
 	no_plan();
 	hawk = hawk_openstdwithmmgr(&mmgr, 0, HAWK_NULL, HAWK_NULL);
 	if (!hawk) { bail_out("cannot open interpreter"); return 1; }

@@ -232,7 +232,7 @@ static void test_free (hawk_mmgr_t* mmgr, void* ptr)
 static void allocation_failure (void)
 {
 	int fail = 0;
-	hawk_mmgr_t mmgr = { test_alloc, test_realloc, test_free, &fail };
+	hawk_mmgr_t mmgr = { test_alloc, test_realloc, test_free, HAWK_NULL };
 	hawk_t* hawk;
 	hawk_rtx_t* rtx;
 	hawk_aux_cbs_t cbs = { host_impl, host_close };
@@ -241,6 +241,7 @@ static void allocation_failure (void)
 	hawk_http_arg_t arg = { { 0 }, { 0 }, 0, 204 };
 	int n;
 
+	mmgr.ctx = &fail; /* C89 rejects a non-constant aggregate initializer */
 	hawk = hawk_openstdwithmmgr(&mmgr, 0, HAWK_NULL, HAWK_NULL);
 	if (!hawk) { bail_out("cannot open interpreter"); return; }
 	rtx = hawk_rtx_openstd(hawk, 0, HAWK_T("allocation"), HAWK_NULL, HAWK_NULL, HAWK_NULL);

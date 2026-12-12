@@ -427,6 +427,9 @@
 /* Define to 1 if you have the <pty.h> header file. */
 #undef HAVE_PTY_H
 
+/* Define to 1 if you have the 'putenv' function. */
+#undef HAVE_PUTENV
+
 /* Define to 1 if you have the <quadmath.h> header file. */
 #undef HAVE_QUADMATH_H
 
@@ -459,6 +462,9 @@
 
 /* Define to 1 if you have the 'setcontext' function. */
 #undef HAVE_SETCONTEXT
+
+/* Define to 1 if you have the 'setenv' function. */
+#undef HAVE_SETENV
 
 /* Define to 1 if you have the 'setitimer' function. */
 #undef HAVE_SETITIMER
@@ -716,6 +722,9 @@
 
 /* Define to 1 if you have the 'unlockpt' function. */
 #undef HAVE_UNLOCKPT
+
+/* Define to 1 if you have the 'unsetenv' function. */
+#undef HAVE_UNSETENV
 
 /* libunwind is available */
 #undef HAVE_UNWIND_LIB

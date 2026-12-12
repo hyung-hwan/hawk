@@ -909,6 +909,8 @@ static const case_t cases[] =
 	{ "sys-mux-fork-separate-muxes", "BEGIN {if(sys::pipe(a,b)!=0) exit 1;pid=sys::fork();if(pid<0) exit 1;m=sys::openmux();if(m<0 || sys::addtomux(m,a,sys::MUX_EVT_IN)!=0) exit 1;if(pid==0) {if(sys::waitonmux(m,0)!=0) exit 1;exit 0;}if(sys::wait(pid,s)!=pid || !sys::WIFEXITED(s) || sys::WEXITSTATUS(s)!=0) exit 1;if(sys::write(b,@b\"X\")!=1 || sys::waitonmux(m,0)!=1 || sys::getmuxevt(m,0,id,ev)!=0 || id!=a) exit 1;}", HAWK_ENOERR, SYS | EPOLL },
 	{ "sys-mux-fork-default-child-cleanup", "BEGIN {if(sys::pipe(a,b)!=0) exit 1;m=sys::openmux();if(m<0 || sys::addtomux(m,a,sys::MUX_EVT_IN,0)!=0) exit 1;pid=sys::fork();if(pid<0) exit 1;if(pid==0) exit 0;if(sys::wait(pid,s)!=pid || !sys::WIFEXITED(s) || sys::WEXITSTATUS(s)!=0) exit 1;if(sys::write(b,@b\"X\")!=1 || sys::waitonmux(m,0)!=0) exit 1;}", HAWK_ENOERR, SYS | EPOLL },
 	{ "sys-mux-token-rewatched-node", "BEGIN {m=sysfault::openmux();if(m<0 || sysfault::pipe(a,b)!=0 || sysfault::addtomux(m,a,sysfault::MUX_EVT_IN)!=0) exit 1;sysprobe(\"mux-save-event\");if(sysfault::close(a)!=0 || sysfault::pipe(c,d)!=0 || c!=a || sysfault::addtomux(m,c,sysfault::MUX_EVT_IN)!=0) exit 1;sysprobe(\"mux-inject-event\");if(sysfault::waitonmux(m,0)!=0 || sysfault::write(d,@b\"X\")!=1 || sysfault::waitonmux(m,0)!=1 || sysfault::getmuxevt(m,0,id,ev)!=0 || id!=c) exit 1;}", HAWK_ENOERR, SYS | EPOLL },
+	{ "sys-mux-generation-wrap", "BEGIN {m=sysfault::openmux();if(m<0 || sysfault::pipe(a,b)!=0 || sysfault::pipe(c,d)!=0) exit 1;if(sysprobe(\"mux-generation-max\")!=4294967295 || sysfault::addtomux(m,a,sysfault::MUX_EVT_IN)!=0 || sysprobe(\"mux-generation\")!=1 || sysfault::addtomux(m,c,sysfault::MUX_EVT_IN)!=0 || sysprobe(\"mux-generation\")!=2) exit 1;if(sysfault::write(b,@b\"X\")!=1 || sysfault::waitonmux(m,0)!=1 || sysfault::getmuxevt(m,0,id,ev)!=0 || id!=a) exit 1;if(sysfault::delfrommux(m,a)!=0 || sysfault::addtomux(m,a,sysfault::MUX_EVT_IN)!=0 || sysprobe(\"mux-generation\")!=3 || sysfault::waitonmux(m,0)!=1 || sysfault::getmuxevt(m,0,id,ev)!=0 || id!=a) exit 1;}", HAWK_ENOERR, SYS },
+	{ "sys-mux-cookie-wrap", "BEGIN {m=sysfault::openmux();if(m<0 || sysfault::pipe(a,b)!=0 || sysfault::pipe(c,d)!=0) exit 1;if(sysprobe(\"mux-cookie-max\")!=4294967295 || sysfault::addtomux(m,a,sysfault::MUX_EVT_IN)!=0 || sysprobe(\"mux-cookie\")!=1 || sysfault::addtomux(m,c,sysfault::MUX_EVT_IN)!=0 || sysprobe(\"mux-cookie\")!=2) exit 1;if(sysfault::write(b,@b\"X\")!=1 || sysfault::waitonmux(m,0)!=1 || sysfault::getmuxevt(m,0,id,ev)!=0 || id!=a) exit 1;if(sysprobe(\"mux-cookie-max\")!=4294967295 || sysfault::modinmux(m,a,sysfault::MUX_EVT_IN)!=0 || sysprobe(\"mux-cookie\")!=1 || sysfault::waitonmux(m,0)!=1 || sysfault::getmuxevt(m,0,id,ev)!=0 || id!=a) exit 1;}", HAWK_ENOERR, SYS },
 	{ "sys-mux-token-zero", "BEGIN {m=sysfault::openmux();if(m<0 || sysfault::pipe(a,b)!=0 || sysfault::addtomux(m,a,sysfault::MUX_EVT_IN)!=0) exit 1;sysprobe(\"mux-save-zero-token\");sysprobe(\"mux-inject-event\");if(sysfault::waitonmux(m,0)!=0 || sysfault::write(b,@b\"X\")!=1 || sysfault::waitonmux(m,0)!=1 || sysfault::getmuxevt(m,0,id,ev)!=0 || id!=a) exit 1;}", HAWK_ENOERR, SYS | EPOLL },
 	{ "sys-mux-token-invalid-id", "BEGIN {m=sysfault::openmux();if(m<0 || sysfault::pipe(a,b)!=0 || sysfault::addtomux(m,a,sysfault::MUX_EVT_IN)!=0) exit 1;sysprobe(\"mux-save-invalid-id\");sysprobe(\"mux-inject-event\");if(sysfault::waitonmux(m,0)!=0 || sysfault::write(b,@b\"X\")!=1 || sysfault::waitonmux(m,0)!=1 || sysfault::getmuxevt(m,0,id,ev)!=0 || id!=a) exit 1;}", HAWK_ENOERR, SYS | EPOLL },
 	{ "sys-seek-wide-result", "BEGIN {p=sys::tempname(\"hawk-wide-seek-\");f=sys::open(p,sys::O_RDWR);if(f<0) {sys::unlink(p);exit 1;}half=(maxint() >> 1)+1;ok=sys::fseek(f,half,sys::SEEK_SET)==half;sys::openfd(-1);n=sys::fseek(f,half,sys::SEEK_CUR);ok=ok && n==sys::RC_EINVAL && sys::errmsg()===\"seek position out of range\" && sys::fseek(f,-1,sys::SEEK_CUR)==maxint();sys::close(f);sys::unlink(p);if(!ok) exit 1;}", HAWK_ENOERR, SEEK_WIDE_RESULT },
@@ -1532,7 +1534,7 @@ static void __cdecl invalid_parameter (const wchar_t* expr, const wchar_t* func,
 static int run_case (const case_t* test, hawk_oow_t fail_after)
 {
 	allocator_t a = { 0 };
-	hawk_mmgr_t mmgr = { allocate, reallocate, deallocate, &a };
+	hawk_mmgr_t mmgr = { allocate, reallocate, deallocate, HAWK_NULL };
 	hawk_t* hawk = HAWK_NULL;
 	hawk_rtx_t* rtx = HAWK_NULL;
 	hawk_parsestd_t input[2] = { { 0 } };
@@ -1545,6 +1547,7 @@ static int run_case (const case_t* test, hawk_oow_t fail_after)
 	hawk_oow_t leaked = 0;
 	int ok = 0;
 
+	mmgr.ctx = &a; /* C89 rejects a non-constant aggregate initializer */
 	if ((test->flags & SYS) && hawk_test_sys_begin() != 0)
 	{
 		puts("requires POSIX descriptor failure fixtures");

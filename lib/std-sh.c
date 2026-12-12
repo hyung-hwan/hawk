@@ -1209,6 +1209,62 @@ static int save_prefix_env (hawk_sh_t* sh, std_t* s, const hawk_sh_cmd_t* c, env
 	return 0;
 }
 
+#if !defined(HAVE_SETENV) || !defined(HAVE_UNSETENV)
+extern char** environ;
+#endif
+
+/* called in a forked child only. the memory allocated for putenv() is never
+ * freed as the process image is replaced by exec or the child exits. */
+static int set_child_env (hawk_sh_t* sh, const hawk_bch_t* name, const hawk_bch_t* value)
+{
+#if defined(HAVE_SETENV) && defined(HAVE_UNSETENV)
+	if (value) return setenv(name, value, 1);
+	#if defined(UNSETENV_RETURNS_VOID) || (defined(__APPLE__) && defined(__MACH__) && (!defined(__DARWIN_UNIX03) || __DARWIN_UNIX03 == 0))
+	/* legacy macosx/4.4bsd behavior (e.g., macosx 10.3 panther sdk)
+	 * void unsetenv(const char *) */
+	unsetenv(name);
+	return 0;
+	#else
+	return unsetenv(name);
+	#endif
+#else
+	/* no setenv()/unsetenv(). e.g. sco openserver 5 */
+	hawk_oow_t nlen;
+	char** p;
+
+	nlen = hawk_count_bcstr(name);
+	if (value)
+	{
+		hawk_oow_t vlen;
+		hawk_bch_t* kv;
+
+		vlen = hawk_count_bcstr(value);
+		kv = hawk_gem_allocmem(&sh->gem_, (nlen + vlen + 2) * HAWK_SIZEOF(*kv));
+		if (!kv) return -1;
+		HAWK_MEMCPY(kv, name, nlen * HAWK_SIZEOF(*kv));
+		kv[nlen] = '=';
+		HAWK_MEMCPY(&kv[nlen + 1], value, (vlen + 1) * HAWK_SIZEOF(*kv));
+		return putenv(kv) == 0? 0: -1;
+	}
+
+	/* remove all matching entries from the environment array */
+	p = environ;
+	if (p)
+	{
+		while (*p)
+		{
+			if (strncmp(*p, name, nlen) == 0 && (*p)[nlen] == '=')
+			{
+				char** q = p;
+				do { q[0] = q[1]; q++; } while (q[-1]);
+			}
+			else p++;
+		}
+	}
+	return 0;
+#endif
+}
+
 static void execute_child (hawk_sh_t* sh, std_t* s, const hawk_sh_cmd_t* c)
 {
 	hawk_sh_cmd_t view;
@@ -1247,17 +1303,7 @@ static void execute_child (hawk_sh_t* sh, std_t* s, const hawk_sh_cmd_t* c)
 
 	for (e = s->env; e; e = e->next)
 	{
-		int rc;
-
-	#if defined(__APPLE__) && defined(__MACH__) && (!defined(__DARWIN_UNIX03) || __DARWIN_UNIX03 == 0)
-		/* legacy macosx/4.4bsd behavior (e.g., macosx 10.3 panther sdk)
-		 * void unsetenv(const char *) */
-		rc = e->value? setenv(e->name, e->value, 1): (unsetenv(e->name), 0);
-		if (rc <= -1) _exit(125);
-	#else
-		rc = e->value? setenv(e->name, e->value, 1): unsetenv(e->name);
-		if (rc <= -1) _exit(125);
-	#endif
+		if (set_child_env(sh, e->name, e->value) <= -1) _exit(125);
 	}
 
 	if (chdir(s->cwd) <= -1)

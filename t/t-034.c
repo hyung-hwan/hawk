@@ -360,9 +360,9 @@ static void test_allocations (void)
 {
 	static const hawk_ooch_t pattern[] = HAWK_T("(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)");
 	allocator_t a = { 0, 0, 0 };
-	hawk_mmgr_t mmgr = { allocate, reallocate, deallocate, &a };
+	hawk_mmgr_t mmgr = { allocate, reallocate, deallocate, HAWK_NULL };
 	hawk_t* owner = hawk_openstd(0, HAWK_NULL);
-	hawk_t* executor = hawk_openstdwithmmgr(&mmgr, 0, HAWK_NULL, HAWK_NULL);
+	hawk_t* executor;
 	const hawk_rex_prm_t* prm = hawk_rex_getrgxprm();
 	hawk_rex_input_t input;
 	hawk_rex_match_t matches[13];
@@ -373,6 +373,8 @@ static void test_allocations (void)
 	hawk_bch_t bytes[] = "abcdefghijk";
 	hawk_uch_t wide[] = { 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k' };
 
+	mmgr.ctx = &a; /* C89 rejects a non-constant aggregate initializer */
+	executor = hawk_openstdwithmmgr(&mmgr, 0, HAWK_NULL, HAWK_NULL);
 	if (!owner || !executor) bail_out("cannot open allocation test owners");
 	gem = hawk_getgem(executor);
 	baseline = a.live;

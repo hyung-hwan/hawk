@@ -55,13 +55,52 @@
 #	endif
 #endif
 
+/* a watch carries two identities of a registration:
+ *
+ *  token  - chosen by the caller and opaque to this file. it is never passed
+ *           to the kernel. every backend copies it from the watch into each
+ *           event that hawk_mux_wait() returns, so the caller sees the same
+ *           token whichever backend is in use.
+ *  cookie - taken from mux->cookie, which is incremented on every ADD and MOD
+ *           of this mux. it is the identity given to the kernel, used to
+ *           discard kernel events that belong to an older registration of
+ *           the same descriptor. it stays within 32 bits and wraps around
+ *           to 1 after the maximum of hawk_uint32_t, so it is never 0 for a
+ *           watch. failing instead would make a mux that re-arms one-shot
+ *           watches unusable after about 4 billion events.
+ *
+ * how each backend uses them:
+ *
+ *  epoll  - the kernel keeps ev.data.u64 = cookie << 32 | descriptor. on wait,
+ *           the descriptor finds the watch and an event whose cookie differs
+ *           from the watch's is dropped. this matters because an epoll
+ *           registration belongs to the open file description, not to the
+ *           descriptor number. if a watched descriptor is closed without DEL
+ *           while a dup() of it stays open, the old registration keeps
+ *           reporting under the old number, which a new watch may reuse.
+ *  kqueue - the kernel keeps the cookie as udata and the check is the same as
+ *           epoll. udata is pointer-sized, i.e. only 32 bits on a 32-bit
+ *           platform. kqueue removes a knote when its descriptor is closed,
+ *           so the check is mostly defensive here.
+ *  poll   - no kernel state survives between calls. the pollfd array is built
+ *  select   (or the fd sets are) from the watches on every wait, so a stale
+ *           kernel event cannot exist and the cookie is not consulted though
+ *           it is still incremented.
+ *
+ * wrapping the cookie can only matter where a stale kernel registration can
+ * outlive its watch, which is epoll with a dup()'d descriptor as described
+ * above. even then, a stale event is accepted only if its cookie equals the
+ * current watch's cookie for the same descriptor number exactly, which needs
+ * 2^32 - 1 ADD and MOD calls on the mux in between while the stale registration
+ * stays alive. kqueue drops a registration with its descriptor and poll and
+ * select keep no kernel state, so neither can see a stale event at all. */
 typedef struct mux_watch_t mux_watch_t;
 struct mux_watch_t
 {
 	hawk_mux_hnd_t hnd;
 	hawk_uint32_t mask;
-	hawk_uint64_t token;
-	hawk_uintptr_t cookie; /* kqueue udata: integer identity, not a pointer */
+	hawk_mux_token_t token; /* caller's identity, returned as is in events */
+	hawk_uintptr_t cookie; /* kernel-side identity. kqueue udata: integer identity, not a pointer */
 	hawk_oow_t result;
 	int armed;
 };
@@ -359,7 +398,7 @@ hawk_mux_backend_t hawk_mux_getbackend (hawk_mux_t* mux)
 	return mux->backend;
 }
 
-int hawk_mux_ctl (hawk_mux_t* mux, hawk_mux_cmd_t cmd, hawk_mux_hnd_t hnd, hawk_uint32_t mask, hawk_uint64_t token)
+int hawk_mux_ctl (hawk_mux_t* mux, hawk_mux_cmd_t cmd, hawk_mux_hnd_t hnd, hawk_uint32_t mask, hawk_mux_token_t token)
 {
 	hawk_oow_t index;
 	hawk_uintptr_t cookie;
@@ -420,11 +459,15 @@ int hawk_mux_ctl (hawk_mux_t* mux, hawk_mux_cmd_t cmd, hawk_mux_hnd_t hnd, hawk_
 		return fail_mux(mux, HAWK_ENOENT);
 	}
 
-	if (cmd != HAWK_MUX_DEL && mux->cookie >= HAWK_TYPE_MAX(hawk_uint32_t))
-		return fail_mux(mux, HAWK_ENOMEM);
-
 	cookie = mux->cookie;
-	if (cmd != HAWK_MUX_DEL) cookie = ++mux->cookie;
+	if (cmd != HAWK_MUX_DEL)
+	{
+		/* the cookie must fit in 32 bits for the epoll encoding. wrap around
+		 * to 1 instead of failing. 0 is never given to a watch. see the
+		 * comment above struct mux_watch_t for why wrapping is safe. */
+		cookie = (mux->cookie >= HAWK_TYPE_MAX(hawk_uint32_t))? 1: mux->cookie + 1;
+		mux->cookie = cookie;
+	}
 	w = &mux->watch[index];
 
 	switch (mux->backend)

@@ -468,7 +468,7 @@ static void deallocate (hawk_mmgr_t* mmgr, void* ptr)
 static void allocation_free_registration (void)
 {
 	int fail = 0;
-	hawk_mmgr_t mmgr = { allocate, reallocate, deallocate, &fail };
+	hawk_mmgr_t mmgr = { allocate, reallocate, deallocate, HAWK_NULL };
 	hawk_t* hawk;
 	hawk_rtx_t* rtx;
 	hawk_aux_cbs_t cbs = { service_impl, service_close };
@@ -480,6 +480,7 @@ static void allocation_free_registration (void)
 	hawk_uint16_t id;
 	hawk_uint16_t saved;
 
+	mmgr.ctx = &fail; /* C89 rejects a non-constant aggregate initializer */
 	hawk = hawk_openstdwithmmgr(&mmgr, 0, HAWK_NULL, HAWK_NULL);
 	if (!hawk) { bail_out("cannot open interpreter"); return; }
 	rtx = hawk_rtx_openstd(hawk, 0, HAWK_T("allocation"), HAWK_NULL, HAWK_NULL, HAWK_NULL);

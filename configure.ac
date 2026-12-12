@@ -377,6 +377,7 @@ fi
 AC_CHECK_FUNCS([snprintf _vsnprintf _vsnwprintf strerror_r initstate_r srandom_r random_r random])
 AC_CHECK_FUNCS([accept4 pipe2 epoll_create epoll_create1 kqueue kqueue1 kevent])
 AC_CHECK_FUNCS([isatty mmap munmap])
+AC_CHECK_FUNCS([setenv unsetenv putenv])
 AC_CHECK_FUNCS([readdir64 dirfd faccessat])
 AC_CHECK_FUNCS([stat64 fstat64 lstat64 fstatat64 fstat fstatat])
 

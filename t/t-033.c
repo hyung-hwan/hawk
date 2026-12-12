@@ -181,11 +181,12 @@ static void test_case_ranges (hawk_gem_t* gem)
 	};
 	hawk_rgx_t rgx;
 	hawk_ooch_t pattern[6], ch;
-	hawk_oocs_t input = { &ch, 1 };
+	hawk_oocs_t input = { HAWK_NULL, 1 };
 	hawk_oow_t i, j, count, member, case_max;
 	hawk_oochu_t c, folded;
 	int compile_icase, negated, mode, expected, n, good;
 
+	input.ptr = &ch; /* C89 rejects a non-constant aggregate initializer */
 	hawk_rgx_init(&rgx, gem, HAWK_NULL);
 #if defined(HAWK_OOCH_IS_UCH)
 	/* The built-in Unicode case table currently covers the BMP. */
@@ -1848,12 +1849,13 @@ static void test_posix_sweep (hawk_gem_t* gem)
 int main (int argc, char* argv[])
 {
 	allocator_t a = { 0, 0, 0 };
-	hawk_mmgr_t mmgr = { allocate, reallocate, deallocate, &a };
+	hawk_mmgr_t mmgr = { allocate, reallocate, deallocate, HAWK_NULL };
 	hawk_t* hawk;
 	hawk_gem_t* gem;
 	hawk_oow_t baseline;
 	int i, sweep = 0;
 
+	mmgr.ctx = &a; /* C89 rejects a non-constant aggregate initializer */
 	no_plan();
 	for (i = 1; i < argc; i++)
 	{

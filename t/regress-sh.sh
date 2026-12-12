@@ -6,7 +6,14 @@ if ! "$HAWK_BIN" --sh -c : >/dev/null 2>&1; then
 	echo '1..0 # SKIP POSIX shell backend unavailable'
 	exit 0
 fi
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/hawk-sh-XXXXXXXX") || exit 1
+# some systems (e.g. sco openserver 5) have no mktemp, and their shells may lack
+# 'command -v' to check for it. try mktemp and fall back to a directory named
+# with the process id. mkdir fails if the name exists, so it is never reused.
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/hawk-sh-XXXXXXXX" 2>/dev/null)
+if [ -z "$tmp" ]; then
+	tmp="${TMPDIR:-/tmp}/hawk-sh-$$"
+	mkdir "$tmp" || exit 1
+fi
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 number=0
 failed=0
@@ -61,7 +68,9 @@ check 'heredoc empty TMPDIR and TEMP fall back to shell-local TMP' 'tmp' "$(prin
 check 'large pipeline without deadlock' '200000' "$("$HAWK_BIN" --sh -c 'dd if=/dev/zero bs=200000 count=1 2>/dev/null | cat | wc -c' | tr -d ' ')"
 check 'background wait and status' '1' "$("$HAWK_BIN" --sh -c 'sh -c "exit 1" & wait %1; echo "$?"')"
 check 'stop, continue and foreground wait' 'done' "$("$HAWK_BIN" --sh -c 'sleep 10 & kill -STOP %1; sleep 0.1; jobs; bg %1; kill -TERM %1; fg %1; echo done' | tail -1)"
-check 'wait accepts last background PID' '0' "$("$HAWK_BIN" --sh -c 'sleep 0.01 & wait "$!"; echo "$?"')"
+# sleep with a fractional interval is wrapped as 'sh -c "sleep 0.01 || sleep 1"'
+# because some sleep commands (e.g. sco openserver 5) accept whole seconds only.
+check 'wait accepts last background PID' '0' "$("$HAWK_BIN" --sh -c 'sh -c "sleep 0.01 || sleep 1" & wait "$!"; echo "$?"')"
 check_status 'closing stdout fails gracefully' 1 'echo closed >&-'
 check 'high-numbered descriptor survives redirection' 'high' "$("$HAWK_BIN" --sh -c "printf high 100> '$tmp/file' >&100; cat '$tmp/file'")"
 check 'PATH lookup ignores registered binary alias' 'native' "$("$HAWK_BIN" --sh -c 'addcmd cat /bin/false; mode path; echo native | cat')"
@@ -81,7 +90,7 @@ check 'builtin prefix assignment is temporary' 'old' "$("$HAWK_BIN" --sh -c 'exp
 printf 'echo limited | cat\n' > "$tmp/limited.sh"
 check 'script and pipeline work with a small descriptor limit' 'limited' "$(ulimit -n 64; "$HAWK_BIN" --sh "$tmp/limited.sh")"
 check 'jobs works as a pipeline stage' '[1] Running sleep' "$("$HAWK_BIN" --sh -c 'sleep 10 & jobs | cat; kill -TERM %1; wait %1')"
-check 'completed foreground pipelines do not consume job numbers' '0' "$("$HAWK_BIN" --sh -c 'printf "" | cat; sleep 0.01 & wait %1; echo "$?"')"
+check 'completed foreground pipelines do not consume job numbers' '0' "$("$HAWK_BIN" --sh -c 'printf "" | cat; sh -c "sleep 0.01 || sleep 1" & wait %1; echo "$?"')"
 "$HAWK_BIN" --sh -c "$(printf '\n\necho "')" >"$tmp/out" 2>"$tmp/err"
 check 'CLI prints the structured error line' 'ERROR: line 3: unterminated quote' "$(cat "$tmp/err")"
 "$HAWK_BIN" --sh -c 'echo ${X:-default}' >"$tmp/out" 2>"$tmp/err"

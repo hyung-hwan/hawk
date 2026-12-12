@@ -267,7 +267,7 @@ struct sys_node_data_file_t
 	void* x_next;
 	hawk_uint32_t mux_events;
 #if defined(USE_MUX)
-	hawk_uint64_t mux_token;
+	hawk_mux_token_t mux_token;
 	int mux_armed;
 	int mux_registered;
 #endif
@@ -314,7 +314,7 @@ struct sys_list_data_t
 	int mktime_before_epoch; /* native mktime() advances negative timestamps by one second */
 #endif
 #if defined(USE_MUX)
-	hawk_uint32_t mux_generation; /* never reuse a registration generation */
+	hawk_uint32_t mux_generation; /* last mux registration generation. wraps around to 1, never 0. see resolve_mux_token() */
 #endif
 };
 typedef struct sys_list_data_t sys_list_data_t;
@@ -648,7 +648,7 @@ static void unchain_sys_node_from_mux_node (sys_node_t* mux_node, sys_node_t* no
 	file_data->x_prev = HAWK_NULL;
 	file_data->x_next = HAWK_NULL;
 #if defined(USE_MUX)
-	file_data->mux_token = 0;
+	HAWK_MUX_TOKEN_CLEAR(file_data->mux_token);
 	file_data->mux_armed = 0;
 	file_data->mux_registered = 0;
 #endif
@@ -661,10 +661,10 @@ static void nullify_mux_data (sys_node_data_mux_t* mux_data, sys_node_t* node)
 	for (i = 0; i < mux_data->x_evt_count; i++)
 	{
 	#if defined(USE_MUX)
-		if (mux_data->x_evt[i].token == node->ctx.u.file.mux_token)
+		if (HAWK_MUX_TOKEN_EQ(mux_data->x_evt[i].token, node->ctx.u.file.mux_token))
 		{
 			/* nullify the event in the event array to prevent normal access by sys::getmuxevt() */
-			mux_data->x_evt[i].token = 0;
+			HAWK_MUX_TOKEN_CLEAR(mux_data->x_evt[i].token);
 		}
 	#endif
 	}
@@ -719,16 +719,66 @@ static int rebuild_mux (sys_node_t* mux_node)
 	return 0;
 }
 
-static sys_node_t* resolve_mux_token (sys_list_t* list, sys_node_t* mux_node, hawk_uint64_t token)
+/* a mux token identifies one registration of a file or socket node with a mux.
+ * it is made of two 32-bit parts:
+ *
+ *   low 32 bits  - the node id, i.e. the slot index in list->map.tab.
+ *   high 32 bits - the registration generation taken from
+ *                  list->ctx.mux_generation, incremented on every ADD.
+ *
+ * the id lets an event be traced back to its node by index instead of by
+ * pointer, so a stale event can never dereference a freed node.
+ *
+ * the id alone is not enough because ids are reused. sys::waitonmux() copies
+ * ready events into x_evt[] and sys::getmuxevt() reads them later. between the
+ * two calls, a script may close a node and open another one that gets the
+ * same slot id (often the same OS descriptor, too), and add it to the mux.
+ * an event left over from the old registration would then be reported for
+ * the new one. the generation makes the tokens of the two registrations
+ * differ, so the full token comparison below rejects the stale event.
+ * a MOD keeps the token as it changes the same registration.
+ *
+ * the generation is allowed to wrap around, skipping 0, instead of failing
+ * ADD forever once it reaches its maximum, which a long-running program that
+ * adds and deletes watches frequently could hit within days. wrapping is safe
+ * in practice because:
+ *
+ *  - a stale event lives in x_evt[] only until the next sys::waitonmux()
+ *    overwrites the array.
+ *  - nullify_mux_data() already clears the pending events of a node when it
+ *    leaves the mux or is closed. the generation is a second line of defence.
+ *  - a false match would need an uncleared stale event, a new registration in
+ *    the same slot and exactly 2^32 ADDs in between, all within the window of
+ *    a single sys::waitonmux() result.
+ *
+ * since the generation is never 0, a valid token is never all zero. an all-zero
+ * token marks an event cleared by nullify_mux_data() and is rejected here.
+ *
+ * the token works the same way with every mux backend. hawk_mux_ctl() keeps it
+ * in its watch and hawk_mux_wait() copies it into each returned event. it is
+ * never given to the kernel:
+ *
+ *  epoll  - the kernel gets a separate cookie from mux.c, along with the
+ *           descriptor, that filters out events of an older registration at
+ *           the kernel level, e.g. one kept alive by a dup()'d descriptor.
+ *  kqueue - the kernel gets the same cookie as udata.
+ *  poll   - nothing is kept in the kernel between waits. the native arrays
+ *  select   are rebuilt from the watches on every wait.
+ *
+ * the cookie protects the window inside hawk_mux_wait(). the token protects
+ * the window after it, while the events sit in x_evt[]. see the comment above
+ * struct mux_watch_t in mux.c for the details of the cookie.
+ */
+static sys_node_t* resolve_mux_token (sys_list_t* list, sys_node_t* mux_node, hawk_mux_token_t token)
 {
-	hawk_uint32_t id = (hawk_uint32_t)token;
+	hawk_uint32_t id = HAWK_MUX_TOKEN_LO(token);
 	sys_node_t* node;
 
-	if (token == 0 || (hawk_uintmax_t)id >= (hawk_uintmax_t)list->map.high) return HAWK_NULL;
+	if (HAWK_MUX_TOKEN_ISZERO(token) || (hawk_uintmax_t)id >= (hawk_uintmax_t)list->map.high) return HAWK_NULL;
 	node = list->map.tab[id];
 	if (!node || !(node->ctx.type & (SYS_NODE_DATA_TYPE_FILE | SYS_NODE_DATA_TYPE_SCK)) ||
 	    !(node->ctx.flags & SYS_NODE_DATA_FLAG_IN_MUX) || node->ctx.u.file.mux != mux_node ||
-	    node->ctx.u.file.mux_token != token) return HAWK_NULL;
+	    !HAWK_MUX_TOKEN_EQ(node->ctx.u.file.mux_token, token)) return HAWK_NULL;
 	return node;
 }
 #endif
@@ -749,9 +799,10 @@ static int del_from_mux (hawk_rtx_t* rtx, sys_node_t* fd_node, int force)
 			case SYS_NODE_DATA_TYPE_SCK:
 				mux_node = (sys_node_t*)fd_node->ctx.u.file.mux;
 			#if defined(USE_MUX)
+				/* hawk_mux_ctl with HAWK_MUX_DEL ignores the last parameters anyways */
 				if (fd_node->ctx.u.file.mux_registered &&
 				    (force || !(fd_node->ctx.flags & SYS_NODE_DATA_FLAG_MUX_NOAUTODEL)) &&
-				    hawk_mux_ctl(mux_node->ctx.u.mux.mux, HAWK_MUX_DEL, SYS_NODE_SOCKET(fd_node), 0, 0) <= -1)
+				    hawk_mux_ctl(mux_node->ctx.u.mux.mux, HAWK_MUX_DEL, SYS_NODE_SOCKET(fd_node), 0, fd_node->ctx.u.file.mux_token) <= -1)
 				{
 					rx = -1;
 					mux_node->ctx.u.mux.rebuild_pending = 1;
@@ -6152,13 +6203,21 @@ static HAWK_INLINE int ctl_mux_for_fnc (hawk_rtx_t* rtx, const hawk_fnc_info_t* 
 
 			if (cmd == MUX_CTL_ADD)
 			{
-				if (sys_list->ctx.mux_generation == HAWK_TYPE_MAX(hawk_uint32_t) ||
-				    (hawk_uintmax_t)sys_node2->id > HAWK_TYPE_MAX(hawk_uint32_t))
+				if ((hawk_uintmax_t)sys_node2->id > HAWK_TYPE_MAX(hawk_uint32_t))
 				{
-					rx = set_error_on_sys_list(rtx, sys_list, HAWK_ENOMEM, HAWK_T("multiplexer registration counter exhausted"));
+					rx = set_error_on_sys_list(rtx, sys_list, HAWK_ENOMEM, HAWK_T("multiplexer registration id out of range"));
 					goto done;
 				}
-				ev.token = ((hawk_uint64_t)++sys_list->ctx.mux_generation << 32) | (hawk_uint32_t)sys_node2->id;
+
+				/* a new generation tells this registration apart from earlier
+				 * ones that used the same node id. let it wrap around but skip 0
+				 * which is reserved for a cleared event. see resolve_mux_token()
+				 * for why the wraparound is safe in practice. */
+				if (++sys_list->ctx.mux_generation == 0) sys_list->ctx.mux_generation = 1;
+
+				/* high 32 bits to store registration generation
+				 * low 32 bits for actual id */
+				HAWK_MUX_TOKEN_SET(ev.token, sys_list->ctx.mux_generation, sys_node2->id);
 			}
 			else ev.token = sys_node2->ctx.u.file.mux_token;
 
@@ -7334,7 +7393,7 @@ static hawk_int_t get_remote_log_offset (hawk_rtx_t* rtx, sys_list_t* sys_list, 
 	struct tm utc, * ptr;
 	int days, year, seconds;
 
-	/* Compare local and UTC calendar fields for the same instant. This includes
+	/* compare local and UTC calendar fields for the same instant. this includes
 	 * DST without relying on nonportable tm_gmtoff fields, strftime's %z support,
 	 * or mktime() interpreting a UTC calendar as local time. The caller keeps a
 	 * copy of local time because gmtime() may overwrite shared static storage. */

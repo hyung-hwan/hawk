@@ -4,6 +4,13 @@
 #endif
 #include "hawk-prv.h"
 #include <hawk-pio.h>
+
+/* defined after mod-sys.c is included below. it reads the mux generation of
+ * the sysfault module for this runtime, setting it first if set is non-zero. */
+int hawk_test_sys_mux_generation (hawk_rtx_t* rtx, int set, hawk_uint32_t value, hawk_int_t* n);
+/* likewise for the cookie counter inside every mux of the sysfault module.
+ * the value read is that of the first mux found. */
+int hawk_test_sys_mux_cookie (hawk_rtx_t* rtx, int set, hawk_uint32_t value, hawk_int_t* n);
 #include <stdio.h>
 #include <errno.h>
 #include <time.h>
@@ -359,7 +366,7 @@ static int test_socket (int domain, int type, int protocol)
 	return log_fd;
 }
 
-static int test_setsockopt (int fd, int level, int option, const void* ptr, socklen_t len)
+static int test_setsockopt (int fd, int level, int option, const void* ptr, hawk_sklen_t len)
 {
 	const struct timeval* tv = ptr;
 	setsockopt_calls++;
@@ -371,7 +378,7 @@ static int test_setsockopt (int fd, int level, int option, const void* ptr, sock
 	return 0;
 }
 
-static ssize_t test_sendto (int fd, const void* ptr, size_t len, int flags, const struct sockaddr* addr, socklen_t addrlen)
+static ssize_t test_sendto (int fd, const void* ptr, size_t len, int flags, const struct sockaddr* addr, hawk_sklen_t addrlen)
 {
 	if (!log_mock_send) return sendto(fd, ptr, len, flags, addr, addrlen);
 	log_send_calls++;
@@ -382,7 +389,7 @@ static ssize_t test_sendto (int fd, const void* ptr, size_t len, int flags, cons
 	return len;
 }
 
-static int test_accept (int fd, struct sockaddr* addr, socklen_t* len)
+static int test_accept (int fd, struct sockaddr* addr, hawk_sklen_t* len)
 {
 	struct sockaddr_in peer;
 	accept_calls++;
@@ -427,13 +434,13 @@ static int test_accept (int fd, struct sockaddr* addr, socklen_t* len)
 	return accepted_fd;
 }
 
-static int test_bind (int fd, const struct sockaddr* addr, socklen_t len)
+static int test_bind (int fd, const struct sockaddr* addr, hawk_sklen_t len)
 {
 	bind_calls++;
 	return 0;
 }
 
-static int test_connect (int fd, const struct sockaddr* addr, socklen_t len)
+static int test_connect (int fd, const struct sockaddr* addr, hawk_sklen_t len)
 {
 	connect_calls++;
 	return 0;
@@ -483,7 +490,7 @@ static int test_kill (pid_t pid, int sig)
 	return 0;
 }
 
-static ssize_t empty_datagram (int fd, void* buf, size_t size, int flags, struct sockaddr* addr, socklen_t* len)
+static ssize_t empty_datagram (int fd, void* buf, size_t size, int flags, struct sockaddr* addr, hawk_sklen_t* len)
 {
 	struct sockaddr_in peer;
 #if defined(AF_UNIX) && (HAWK_SIZEOF_STRUCT_SOCKADDR_UN > 0)
@@ -713,6 +720,10 @@ int hawk_test_sys_probe (hawk_rtx_t* rtx, const hawk_fnc_info_t* fi)
 	else if (hawk_comp_bcstr(name, "mux-expect-no-cleanup-delete", 0) == 0) expected_cleanup_delete_calls = mux_delete_calls;
 	else if (hawk_comp_bcstr(name, "mux-oneshot", 0) == 0) n = EPOLLONESHOT;
 #endif
+	else if (hawk_comp_bcstr(name, "mux-generation", 0) == 0) { if (hawk_test_sys_mux_generation(rtx, 0, 0, &n) <= -1) n = -1; }
+	else if (hawk_comp_bcstr(name, "mux-generation-max", 0) == 0) { if (hawk_test_sys_mux_generation(rtx, 1, HAWK_TYPE_MAX(hawk_uint32_t), &n) <= -1) n = -1; }
+	else if (hawk_comp_bcstr(name, "mux-cookie", 0) == 0) { if (hawk_test_sys_mux_cookie(rtx, 0, 0, &n) <= -1) n = -1; }
+	else if (hawk_comp_bcstr(name, "mux-cookie-max", 0) == 0) { if (hawk_test_sys_mux_cookie(rtx, 1, HAWK_TYPE_MAX(hawk_uint32_t), &n) <= -1) n = -1; }
 	else if (hawk_comp_bcstr(name, "fail-tcgetattr", 0) == 0) fail_termios = 1;
 	else if (hawk_comp_bcstr(name, "fail-tcsetattr", 0) == 0) fail_termios = 2;
 	else if (hawk_comp_bcstr(name, "fail-tcflush", 0) == 0) fail_termios = 3;
@@ -1457,3 +1468,55 @@ static int test_file_close (int fd)
 #include "../lib/mux.c"
 #define hawk_mod_sys hawk_test_mod_sys_fault
 #include "../lib/mod-sys.c"
+
+#if defined(USE_MUX)
+static sys_list_t* get_test_sys_list (hawk_rtx_t* rtx)
+{
+	static const hawk_ooch_t modname[] = { 's','y','s','f','a','u','l','t','\0' };
+	hawk_rbt_pair_t* pair;
+	hawk_fnc_info_t fi;
+
+	pair = hawk_rbt_search(rtx->hawk->modtab, modname, HAWK_COUNTOF(modname) - 1);
+	if (!pair) return HAWK_NULL;
+
+	HAWK_MEMSET(&fi, 0, HAWK_SIZEOF(fi));
+	fi.mod = &((hawk_mod_data_t*)HAWK_RBT_VPTR(pair))->mod;
+	return rtx_to_sys_list(rtx, &fi);
+}
+#endif
+
+int hawk_test_sys_mux_generation (hawk_rtx_t* rtx, int set, hawk_uint32_t value, hawk_int_t* n)
+{
+#if defined(USE_MUX)
+	sys_list_t* sys_list = get_test_sys_list(rtx);
+	if (!sys_list) return -1;
+
+	if (set) sys_list->ctx.mux_generation = value;
+	*n = sys_list->ctx.mux_generation;
+	return 0;
+#else
+	return -1;
+#endif
+}
+
+int hawk_test_sys_mux_cookie (hawk_rtx_t* rtx, int set, hawk_uint32_t value, hawk_int_t* n)
+{
+#if defined(USE_MUX)
+	sys_list_t* sys_list = get_test_sys_list(rtx);
+	hawk_oow_t i;
+	int found = 0;
+
+	if (!sys_list) return -1;
+	for (i = 0; i < sys_list->map.high; i++)
+	{
+		sys_node_t* node = sys_list->map.tab[i];
+		if (!node || node->ctx.type != SYS_NODE_DATA_TYPE_MUX || !node->ctx.u.mux.mux) continue;
+		if (set) node->ctx.u.mux.mux->cookie = value;
+		if (!found) *n = (hawk_int_t)node->ctx.u.mux.mux->cookie;
+		found = 1;
+	}
+	return found? 0: -1;
+#else
+	return -1;
+#endif
+}

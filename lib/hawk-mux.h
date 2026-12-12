@@ -36,6 +36,30 @@ typedef hawk_uintptr_t hawk_mux_hnd_t;
 typedef int hawk_mux_hnd_t;
 #endif
 
+/* An opaque 64-bit registration token. A compiler without a 64-bit integer
+ * type gets a pair of 32-bit halves instead. Use the HAWK_MUX_TOKEN_XXX
+ * macros to remain portable to both representations. */
+#if defined(HAWK_HAVE_UINT64_T)
+typedef hawk_uint64_t hawk_mux_token_t;
+#	define HAWK_MUX_TOKEN_SET(tok,hi,lo) ((tok) = ((hawk_uint64_t)(hawk_uint32_t)(hi) << 32) | (hawk_uint32_t)(lo))
+#	define HAWK_MUX_TOKEN_HI(tok) ((hawk_uint32_t)((tok) >> 32))
+#	define HAWK_MUX_TOKEN_LO(tok) ((hawk_uint32_t)(tok))
+#	define HAWK_MUX_TOKEN_EQ(a,b) ((a) == (b))
+#else
+struct hawk_mux_token_t
+{
+	hawk_uint32_t hi;
+	hawk_uint32_t lo;
+};
+typedef struct hawk_mux_token_t hawk_mux_token_t;
+#	define HAWK_MUX_TOKEN_SET(tok,hi_,lo_) ((tok).hi = (hawk_uint32_t)(hi_), (tok).lo = (hawk_uint32_t)(lo_))
+#	define HAWK_MUX_TOKEN_HI(tok) ((tok).hi)
+#	define HAWK_MUX_TOKEN_LO(tok) ((tok).lo)
+#	define HAWK_MUX_TOKEN_EQ(a,b) ((a).hi == (b).hi && (a).lo == (b).lo)
+#endif
+#define HAWK_MUX_TOKEN_CLEAR(tok) HAWK_MUX_TOKEN_SET(tok, 0, 0)
+#define HAWK_MUX_TOKEN_ISZERO(tok) (HAWK_MUX_TOKEN_HI(tok) == 0 && HAWK_MUX_TOKEN_LO(tok) == 0)
+
 enum hawk_mux_backend_t
 {
 	HAWK_MUX_BACKEND_AUTO,
@@ -70,7 +94,7 @@ struct hawk_mux_evt_t
 {
 	hawk_mux_hnd_t hnd;
 	hawk_uint32_t mask;
-	hawk_uint64_t token; /* opaque registration identity, never a node pointer */
+	hawk_mux_token_t token; /* opaque registration identity, never a node pointer */
 };
 typedef struct hawk_mux_evt_t hawk_mux_evt_t;
 
@@ -119,7 +143,7 @@ HAWK_EXPORT int hawk_mux_ctl (
 	hawk_mux_cmd_t cmd,
 	hawk_mux_hnd_t hnd,
 	hawk_uint32_t  mask,
-	hawk_uint64_t  token
+	hawk_mux_token_t token
 );
 
 /** Return the number of events, or -1 with the error in getgem(). NULL timeout
