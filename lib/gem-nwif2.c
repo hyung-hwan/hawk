@@ -525,6 +525,7 @@ static int get_ifcfg (hawk_gem_t* gem, int s, hawk_ifcfg_t* cfg, struct ifreq* i
 	if (ifr->ifr_flags & IFF_BROADCAST) cfg->flags |= HAWK_IFCFG_BCAST;
 	if (ifr->ifr_flags & IFF_POINTOPOINT) cfg->flags |= HAWK_IFCFG_PTOP;
 
+	#if defined(SIOCGIFMTU)
 	if (ioctl(s, SIOCGIFMTU, ifr) <= -1)
 	{
 		hawk_gem_seterrnum(gem, HAWK_NULL, hawk_syserr_to_errnum(errno));
@@ -537,6 +538,11 @@ static int get_ifcfg (hawk_gem_t* gem, int s, hawk_ifcfg_t* cfg, struct ifreq* i
 	 * the name must not really matter. some OSes just omitts defining
 	 * the MTU field */
 	cfg->mtu = ifr->ifr_metric;
+	#endif
+
+	#else
+	/* no ioctl to get the MTU (e.g. HP-UX 10.20) */
+	cfg->mtu = 0;
 	#endif
 
 	hawk_clear_skad(&cfg->addr);
@@ -664,6 +670,7 @@ static int get_ifcfg (hawk_gem_t* gem, int s, hawk_ifcfg_t* cfg, struct ifreq* i
 	if (ifr->ifr_flags & IFF_BROADCAST) cfg->flags |= HAWK_IFCFG_BCAST;
 	if (ifr->ifr_flags & IFF_POINTOPOINT) cfg->flags |= HAWK_IFCFG_PTOP;
 
+	#if defined(SIOCGIFMTU)
 	if (ioctl(s, SIOCGIFMTU, ifr) <= -1)
 	{
 		hawk_gem_seterrnum(gem, HAWK_NULL, hawk_syserr_to_errnum(errno));
@@ -676,6 +683,11 @@ static int get_ifcfg (hawk_gem_t* gem, int s, hawk_ifcfg_t* cfg, struct ifreq* i
 	 * the name must not really matter. SCO just omits defining
 	 * the MTU field, and uses ifr_metric instead */
 	cfg->mtu = ifr->ifr_metric;
+	#endif
+
+	#else
+	/* no ioctl to get the MTU (e.g. HP-UX 10.20) */
+	cfg->mtu = 0;
 	#endif
 
 	hawk_clear_skad(&cfg->addr);
