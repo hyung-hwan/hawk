@@ -65,7 +65,13 @@ check_status 'unterminated heredoc rejected' 2 "$(printf 'cat <<EOF\nunfinished'
 check 'heredoc honors shell-local TMPDIR' 'local' "$(printf "export TMPDIR='%s'; export TEMP=/nonexistent/hawk-temp; cat <<EOF\nlocal\nEOF\n" "$tmp" | TMPDIR=/nonexistent/hawk-tmpdir "$HAWK_BIN" --sh)"
 check 'heredoc unset TMPDIR falls back to shell-local TEMP' 'temp' "$(printf "unset TMPDIR; export TEMP='%s'; cat <<EOF\ntemp\nEOF\n" "$tmp" | TMPDIR=/nonexistent/hawk-tmpdir "$HAWK_BIN" --sh)"
 check 'heredoc empty TMPDIR and TEMP fall back to shell-local TMP' 'tmp' "$(printf "export TMPDIR= TEMP= TMP='%s'; cat <<EOF\ntmp\nEOF\n" "$tmp" | TMPDIR=/nonexistent/hawk-tmpdir "$HAWK_BIN" --sh)"
-check 'large pipeline without deadlock' '200000' "$("$HAWK_BIN" --sh -c 'dd if=/dev/zero bs=200000 count=1 2>/dev/null | cat | wc -c' | tr -d ' ')"
+# a payload larger than any pipe will hold at once. /dev/zero is the obvious
+# source but not every system has one - hp-ux 10.20 does not - and dd reading a
+# missing device fails quietly enough that the test below simply reports zero
+# bytes. let hawk write the payload instead; what the two tests that use it care
+# about is its size.
+"$HAWK_BIN" 'BEGIN { k = ""; for (i = 0; i < 1000; i++) k = k sprintf("%c", 0); for (i = 0; i < 200; i++) printf "%s", k }' > "$tmp/bulk"
+check 'large pipeline without deadlock' '200000' "$("$HAWK_BIN" --sh -c "cat '$tmp/bulk' | cat | wc -c" | tr -d ' ')"
 check 'background wait and status' '1' "$("$HAWK_BIN" --sh -c 'sh -c "exit 1" & wait %1; echo "$?"')"
 check 'stop, continue and foreground wait' 'done' "$("$HAWK_BIN" --sh -c 'sleep 10 & kill -STOP %1; sleep 0.1; jobs; bg %1; kill -TERM %1; fg %1; echo done' | tail -1)"
 # sleep with a fractional interval is wrapped as 'sh -c "sleep 0.01 || sleep 1"'
@@ -79,7 +85,7 @@ check 'heredoc before pipeline continuation' 'CONTINUED' "$(printf 'cat <<EOF |\
 check_status 'empty heredoc delimiter requires a delimiter line' 2 "$(printf "cat <<''\n")"
 {
 	printf 'wc -c <<EOF\n'
-	dd if=/dev/zero bs=200000 count=1 2>/dev/null | tr '\000' a
+	tr '\000' a < "$tmp/bulk"
 	printf '\nEOF\n'
 } > "$tmp/large.sh"
 check 'large heredoc does not use a blocking pipe' '200001' "$("$HAWK_BIN" --sh "$tmp/large.sh" | tr -d ' ')"

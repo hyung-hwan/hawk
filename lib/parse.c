@@ -676,7 +676,7 @@ static int parse (hawk_t* hawk)
 			hawk_var_xinfo_t vxi;
 
 			ptl = HAWK_ARR_DPTL(hawk->parse.gbls, i);
-			HAWK_MEMCPY(&vxi, (const hawk_ooch_t*)ptl->ptr + ptl->len, HAWK_SIZEOF(vxi));
+			HAWK_MEMCPY(&vxi, HAWK_ARR_DXTN(hawk->parse.gbls, i), HAWK_SIZEOF(vxi));
 
 			if (!vxi.used)
 			{
@@ -2352,7 +2352,7 @@ static hawk_nde_t* parse_block (hawk_t* hawk, const hawk_loc_t* xloc, int flags)
 			hawk_var_xinfo_t vxi;
 
 			ptl = HAWK_ARR_DPTL(hawk->parse.lcls, i);
-			HAWK_MEMCPY(&vxi, (const hawk_ooch_t*)ptl->ptr + ptl->len, HAWK_SIZEOF(vxi));
+			HAWK_MEMCPY(&vxi, HAWK_ARR_DXTN(hawk->parse.lcls, i), HAWK_SIZEOF(vxi));
 
 			if (!vxi.used)
 			{
@@ -2607,11 +2607,9 @@ static int add_global (hawk_t* hawk, const hawk_oocs_t* name, hawk_loc_t* xloc, 
 	}
 	else if (hawk->parse.pragma.trait & HAWK_PEDANTIC) /* a variable collected when pendatic on will xinfo */
 	{
-		const hawk_ptl_t* ptl;
 		hawk_var_xinfo_t* vxi;
 		/* remember location information of each local variable collected */
-		ptl = HAWK_ARR_DPTL(hawk->parse.gbls, n); /* n is the position of the inserted name */
-		vxi = (hawk_var_xinfo_t*)((hawk_ooch_t*)ptl->ptr + ptl->len);
+		vxi = (hawk_var_xinfo_t*)HAWK_ARR_DXTN(hawk->parse.gbls, n);
 		if (xloc) vxi->loc = *xloc;
 		else vxi->used = 1; /* if xloc is not given, it's not declared with @global. set used to 1 for simple check */
 	}
@@ -3033,7 +3031,6 @@ static hawk_t* collect_globals (hawk_t* hawk, nde_chain_t* init, int is_const)
 		if (MATCH(hawk, TOK_ASSN))
 		{
 			/* initialization on the same line */
-			const hawk_ptl_t* ptl;
 			hawk_var_xinfo_t* vxi;
 			hawk_nde_t* init;
 			hawk_nde_t* ass;
@@ -3054,8 +3051,7 @@ static hawk_t* collect_globals (hawk_t* hawk, nde_chain_t* init, int is_const)
 
 			append_init_stmt_to_init_chain(&new_init, ass);
 
-			ptl = HAWK_ARR_DPTL(hawk->parse.gbls, idxa);
-			vxi = (hawk_var_xinfo_t*)((hawk_ooch_t*)ptl->ptr + ptl->len);
+			vxi = (hawk_var_xinfo_t*)HAWK_ARR_DXTN(hawk->parse.gbls, idxa);
 			vxi->is_const = is_const; /* mark it as a constant */
 			vxi->used = 1; /* TODO: RETHINK - i mark it as used as long as it is initialized */
 		}
@@ -3197,11 +3193,9 @@ static hawk_t* collect_locals (hawk_t* hawk, hawk_oow_t nlcls, int flags, nde_ch
 		}
 		else if (hawk->parse.pragma.trait & HAWK_PEDANTIC)
 		{
-			const hawk_ptl_t* ptl;
 			hawk_var_xinfo_t* vxi;
 			/* remember location information of each local variable collected */
-			ptl = HAWK_ARR_DPTL(hawk->parse.lcls, idxa);
-			vxi = (hawk_var_xinfo_t*)((hawk_ooch_t*)ptl->ptr + ptl->len);
+			vxi = (hawk_var_xinfo_t*)HAWK_ARR_DXTN(hawk->parse.lcls, idxa);
 			vxi->loc = hawk->tok.loc;
 		}
 
@@ -3209,7 +3203,6 @@ static hawk_t* collect_locals (hawk_t* hawk, hawk_oow_t nlcls, int flags, nde_ch
 
 		if (MATCH(hawk, TOK_ASSN))
 		{
-			const hawk_ptl_t* ptl;
 			hawk_var_xinfo_t* vxi;
 			hawk_nde_t* init;
 			hawk_nde_t* ass;
@@ -3230,8 +3223,7 @@ static hawk_t* collect_locals (hawk_t* hawk, hawk_oow_t nlcls, int flags, nde_ch
 
 			append_init_stmt_to_init_chain(&new_init, ass);
 
-			ptl = HAWK_ARR_DPTL(hawk->parse.lcls, idxa);
-			vxi = (hawk_var_xinfo_t*)((hawk_ooch_t*)ptl->ptr + ptl->len);
+			vxi = (hawk_var_xinfo_t*)HAWK_ARR_DXTN(hawk->parse.lcls, idxa);
 			vxi->is_const = is_const; /* mark it as a constant */
 			vxi->used = 1; /* mark it as used to escape the pedantic check as long as it is initialized */
 
@@ -7253,14 +7245,12 @@ static hawk_nde_t* parse_primary_ident_noseg (hawk_t* hawk, const hawk_loc_t* xl
 	else if ((idxa = hawk_arr_rsearch(hawk->parse.lcls, hawk->parse.lcl_base, HAWK_ARR_SIZE(hawk->parse.lcls), name->ptr, name->len)) != HAWK_ARR_NIL)
 	{
 		/* local variable */
-		const hawk_ptl_t* ptl;
 		hawk_var_xinfo_t* vxi;
 
 		/* note an extra space has been reserved in each slot value
 		 * when initializing hawk->parser.lcls. the inline_slot_xtnsize field
 		 * was set to the size of hawk_var_xinfo_t */
-		ptl = HAWK_ARR_DPTL(hawk->parse.lcls, idxa);
-		vxi = (hawk_var_xinfo_t*)((hawk_ooch_t*)ptl->ptr + ptl->len);
+		vxi = (hawk_var_xinfo_t*)HAWK_ARR_DXTN(hawk->parse.lcls, idxa);
 		if (hawk->parse.pragma.trait & HAWK_PEDANTIC) vxi->used = 1;
 
 		nde = parse_variable(hawk, xloc, HAWK_NDE_LCL, name, idxa - hawk->parse.lcl_base, vxi->is_const);
@@ -7273,14 +7263,12 @@ static hawk_nde_t* parse_primary_ident_noseg (hawk_t* hawk, const hawk_loc_t* xl
 	else if ((idxa = get_global(hawk, name)) != HAWK_ARR_NIL)
 	{
 		/* global variable */
-		const hawk_ptl_t* ptl;
 		hawk_var_xinfo_t* vxi;
 
 		/* note an extra space has been reserved in each slot value
 		 * when initializing hawk->parser.gbls. the inline_slot_xtnsize field
 		 * was set to the size of hawk_var_xinfo_t */
-		ptl = HAWK_ARR_DPTL(hawk->parse.gbls, idxa);
-		vxi = (hawk_var_xinfo_t*)((hawk_ooch_t*)ptl->ptr + ptl->len);
+		vxi = (hawk_var_xinfo_t*)HAWK_ARR_DXTN(hawk->parse.gbls, idxa);
 		if (hawk->parse.pragma.trait & HAWK_PEDANTIC) vxi->used = 1;
 
 		nde = parse_variable(hawk, xloc, HAWK_NDE_GBL, name, idxa, vxi->is_const);
@@ -7748,10 +7736,8 @@ static hawk_nde_t* make_hashidx_access_node (hawk_t* hawk, const hawk_oocs_t* na
 		nde->idx = idx;
 
 		{
-			const hawk_ptl_t* ptl;
 			hawk_var_xinfo_t* vxi;
-			ptl = HAWK_ARR_DPTL(hawk->parse.lcls, idxa);
-			vxi = (hawk_var_xinfo_t*)((hawk_ooch_t*)ptl->ptr + ptl->len);
+			vxi = (hawk_var_xinfo_t*)HAWK_ARR_DXTN(hawk->parse.lcls, idxa);
 			nde->is_const = vxi->is_const;
 			if (hawk->parse.pragma.trait & HAWK_PEDANTIC)
 			{
@@ -7791,10 +7777,8 @@ static hawk_nde_t* make_hashidx_access_node (hawk_t* hawk, const hawk_oocs_t* na
 		nde->idx = idx;
 
 		{
-			const hawk_ptl_t* ptl;
 			hawk_var_xinfo_t* vxi;
-			ptl = HAWK_ARR_DPTL(hawk->parse.gbls, idxa);
-			vxi = (hawk_var_xinfo_t*)((hawk_ooch_t*)ptl->ptr + ptl->len);
+			vxi = (hawk_var_xinfo_t*)HAWK_ARR_DXTN(hawk->parse.gbls, idxa);
 			nde->is_const = vxi->is_const;
 			if (hawk->parse.pragma.trait & HAWK_PEDANTIC)
 			{

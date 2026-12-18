@@ -3,6 +3,9 @@
 /* Define if building universal (internal helper macro) */
 #undef AC_APPLE_UNIVERSAL_BUILD
 
+/* gmtime_r returns int */
+#undef GMTIME_R_RETURNS_INT
+
 /* Define to 1 if you have the 'accept4' function. */
 #undef HAVE_ACCEPT4
 
@@ -129,6 +132,9 @@
 
 /* Define to 1 if you have the <dlfcn.h> header file. */
 #undef HAVE_DLFCN_H
+
+/* Define to 1 if you have the <dl.h> header file. */
+#undef HAVE_DL_H
 
 /* Define to 1 if you have the 'epoll_create' function. */
 #undef HAVE_EPOLL_CREATE
@@ -477,6 +483,9 @@
 
 /* Define to 1 if you have the 'settimeofday' function. */
 #undef HAVE_SETTIMEOFDAY
+
+/* shl_load() is available */
+#undef HAVE_SHL_LOAD
 
 /* Define to 1 if you have the 'sigaction' function. */
 #undef HAVE_SIGACTION
@@ -1043,6 +1052,9 @@
 
 /* Wide-character type size */
 #undef HAWK_WIDE_CHAR_SIZE
+
+/* localtime_r returns int */
+#undef LOCALTIME_R_RETURNS_INT
 
 /* Define to the sub-directory where libtool stores uninstalled libraries. */
 #undef LT_OBJDIR

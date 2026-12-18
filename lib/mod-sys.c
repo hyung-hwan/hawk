@@ -4351,7 +4351,7 @@ static int fnc_getegid (hawk_rtx_t* rtx, const hawk_fnc_info_t* fi)
 static int val_to_ntime (hawk_rtx_t* rtx, hawk_val_t* val, hawk_ntime_t* nt)
 {
 	hawk_int_t lv;
-	hawk_flt_t fv, limit;
+	hawk_flt_t fv, limit, ns;
 	hawk_ntime_sec_t maxsec;
 	int x;
 
@@ -4371,7 +4371,41 @@ static int val_to_ntime (hawk_rtx_t* rtx, hawk_val_t* val, hawk_ntime_t* nt)
 		limit = (hawk_flt_t)maxsec + 1.0;
 		if (!(fv >= -limit && fv < limit)) goto invalid;
 		nt->sec = (hawk_ntime_sec_t)fv;
-		nt->nsec = HAWK_SEC_TO_NSEC(fv - nt->sec);
+
+		/* round the fraction to the nearest nanosecond rather than letting the
+		 * conversion to an integer truncate it. a decimal fraction is rarely
+		 * exact in binary, and which side of the intended value it lands on
+		 * depends on the float type: 0.000001 times a billion comes out just
+		 * above 1000 with an 80-bit long double and just below it with a
+		 * 128-bit one, so truncation turns the same source text into 1000ns on
+		 * one machine and 999ns - no microseconds at all, once a caller divides
+		 * down - on another.
+		 *
+		 * the half is added away from zero because the cast truncates toward
+		 * zero, not toward minus infinity: on the positive side truncation
+		 * rounds down and wants +0.5, on the negative side it rounds up and
+		 * wants -0.5. adding +0.5 to both would push a value like -999.2 to
+		 * -998, further from the mark than plain truncation left it. */
+		ns = HAWK_SEC_TO_NSEC(fv - nt->sec);
+		nt->nsec = (hawk_ntime_nsec_t)(ns < 0? ns - 0.5: ns + 0.5);
+
+		/* rounding can reach a whole second - 0.9999999999 does - which belongs
+		 * in the seconds field. the range test above admits a value just short
+		 * of maxsec + 1, so the carry can overflow and is rejected like any
+		 * other out-of-range interval. */
+		if (nt->nsec >= HAWK_NSECS_PER_SEC)
+		{
+			if (nt->sec >= maxsec) goto invalid;
+			nt->sec++;
+			nt->nsec -= HAWK_NSECS_PER_SEC;
+		}
+		else if (nt->nsec <= -HAWK_NSECS_PER_SEC)
+		{
+			if (nt->sec <= -maxsec - 1) goto invalid;
+			nt->sec--;
+			nt->nsec += HAWK_NSECS_PER_SEC;
+		}
+
 		if (nt->nsec < 0)
 		{
 			nt->sec--;
@@ -4606,7 +4640,7 @@ static int probe_mktime_before_epoch (void)
 	{
 		t = samples[i];
 	#if defined(HAVE_LOCALTIME_R)
-		tmp = localtime_r(&t, &tm);
+		tmp = HAWK_LOCALTIME_R(&t, &tm);
 	#else
 		tmp = localtime(&t);
 	#endif
@@ -4675,7 +4709,7 @@ static int is_mktime_minus_one (const struct tm* tm)
 	struct tm* lt;
 #if defined(HAVE_LOCALTIME_R)
 	struct tm ltm;
-	lt = localtime_r(&t, &ltm);
+	lt = HAWK_LOCALTIME_R(&t, &ltm);
 #else
 	lt = localtime(&t);
 #endif
@@ -4877,7 +4911,7 @@ static int fnc_strftime (hawk_rtx_t* rtx, const hawk_fnc_info_t* fi)
 	#if defined(_WIN32)
 		tmx = (_gmtime64_s(&tm, &t) != 0? HAWK_NULL: &tm);
 	#elif defined(HAVE_GMTIME_R)
-		tmx = gmtime_r(&t, &tm);
+		tmx = HAWK_GMTIME_R(&t, &tm);
 	#else
 		tmx = gmtime(&t);
 	#endif
@@ -4887,7 +4921,7 @@ static int fnc_strftime (hawk_rtx_t* rtx, const hawk_fnc_info_t* fi)
 	#if defined(_WIN32)
 		tmx = (_localtime64_s(&tm, &t) != 0? HAWK_NULL: &tm);
 	#elif defined(HAVE_LOCALTIME_R)
-		tmx = localtime_r(&t, &tm);
+		tmx = HAWK_LOCALTIME_R(&t, &tm);
 	#else
 		tmx = localtime(&t);
 	#endif
@@ -7420,7 +7454,7 @@ static hawk_int_t get_remote_log_offset (hawk_rtx_t* rtx, sys_list_t* sys_list, 
 	 * copy of local time because gmtime() may overwrite shared static storage. */
 	errno = 0;
 #if defined(HAVE_GMTIME_R)
-	ptr = gmtime_r(t, &utc);
+	ptr = HAWK_GMTIME_R(t, &utc);
 #else
 	ptr = gmtime(t);
 #endif
@@ -7756,7 +7790,7 @@ static int fnc_writelog (hawk_rtx_t* rtx, const hawk_fnc_info_t* fi)
 		t = now.sec;
 		errno = 0;
 	#if defined(HAVE_LOCALTIME_R)
-		tmx = localtime_r(&t, &tm);
+		tmx = HAWK_LOCALTIME_R(&t, &tm);
 	#else
 		tmx = localtime(&t);
 	#endif
@@ -9169,7 +9203,12 @@ static hawk_mod_int_tab_t inttab[] =
 
 #if defined(ENABLE_SYSLOG) || defined(_WIN32)
 	{ HAWK_T("LOG_FAC_AUTH"),       { LOG_AUTH } },
+#if defined(LOG_AUTHPRIV)
 	{ HAWK_T("LOG_FAC_AUTHPRIV"),   { LOG_AUTHPRIV } },
+#else
+	/* not defined on hp-ux 10.20 */
+	{ HAWK_T("LOG_FAC_AUTHPRIV"),   { (10 << 3) } },
+#endif
 	{ HAWK_T("LOG_FAC_CRON"),       { LOG_CRON } },
 	{ HAWK_T("LOG_FAC_DAEMON"),     { LOG_DAEMON } },
 #if defined(LOG_FTP)

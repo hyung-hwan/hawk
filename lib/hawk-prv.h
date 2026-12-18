@@ -42,6 +42,28 @@ typedef struct hawk_tree_t hawk_tree_t;
 
 /* ------------------------------------------------------------------------ */
 
+/* HAWK_LOCALTIME_R() and HAWK_GMTIME_R() return the pointer to the result on
+ * success and HAWK_NULL on failure. the draft posix versions of localtime_r()
+ * and gmtime_r(), as found on hp-ux 10.20, return 0 on success instead. hp-ux
+ * declares them only when _REENTRANT is defined. */
+#if defined(LOCALTIME_R_RETURNS_INT) || defined(GMTIME_R_RETURNS_INT)
+#	include <time.h>
+#endif
+#if defined(LOCALTIME_R_RETURNS_INT)
+extern int localtime_r (const time_t*, struct tm*);
+#	define HAWK_LOCALTIME_R(t,tm) (localtime_r((t), (tm)) == 0? (tm): HAWK_NULL)
+#else
+#	define HAWK_LOCALTIME_R(t,tm) localtime_r((t), (tm))
+#endif
+#if defined(GMTIME_R_RETURNS_INT)
+extern int gmtime_r (const time_t*, struct tm*);
+#	define HAWK_GMTIME_R(t,tm) (gmtime_r((t), (tm)) == 0? (tm): HAWK_NULL)
+#else
+#	define HAWK_GMTIME_R(t,tm) gmtime_r((t), (tm))
+#endif
+
+/* ------------------------------------------------------------------------ */
+
 #define HAWK_ENABLE_GC
 #define HAWK_ENABLE_STR_CACHE
 #define HAWK_ENABLE_MBS_CACHE

@@ -1506,7 +1506,10 @@ typedef enum hawk_log_mask_t hawk_log_mask_t;
 	#endif
 #elif defined(__GNUC__) && defined(__GNUC_MINOR__)
 
-	#if (__GNUC__ >= 4)
+	/* pa-risc has no atomic instructions. gcc turns the __sync builtins into
+	 * calls to functions that don't exist, e.g. __sync_fetch_and_or_4 on
+	 * hp-ux 10.20 with gcc 4.2.2. */
+	#if (__GNUC__ >= 4) && !defined(__hppa__)
 		#define HAWK_HAVE_SYNC_FETCH_AND_ADD
 		#define HAWK_HAVE_SYNC_ADD_AND_FETCH
 		#define HAWK_HAVE_SYNC_FETCH_AND_AND

@@ -10,8 +10,17 @@
 #else
 #if !defined(__OS2__) && !defined(__DOS__)
 #include <unistd.h>
+#include <sys/types.h>
 #include <sys/socket.h>
+/* FD_SETSIZE is what the select backend is checked against further down. it
+ * comes with <sys/select.h> where there is such a header, and with
+ * <sys/types.h> on a system old enough to predate it - hp-ux 10.20 is the case
+ * in hand, where including <sys/select.h> unconditionally fails the compile
+ * outright. lib/mux.c tests for the header for the same reason, so the test
+ * program and the code it tests agree on where the macro came from. */
+#if defined(HAVE_SYS_SELECT_H)
 #include <sys/select.h>
+#endif
 #include <fcntl.h>
 #endif
 #endif

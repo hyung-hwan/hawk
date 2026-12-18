@@ -43,9 +43,38 @@ AC_PROG_EGREP
 AC_PROG_LN_S
 AC_PROG_SED
 
+dnl lib/ generates hawk-str.h, utl-str.c and gem-glob.c with m4, and keeps the
+dnl results in the repository. a build therefore needs m4 only when one of the
+dnl .m4 inputs is newer than what was generated from it, which happens where
+dnl those inputs are edited and not on an old box kept for porting. such a box
+dnl may carry only a system v m4 - hp-ux 10.20 has one at /usr/ccs/bin/m4 -
+dnl which rejects the -I the recipes pass, so ask for a gnu m4 by its usual
+dnl other name first and then try the one found before trusting it.
+AC_CHECK_PROGS([M4], [gm4 m4], [m4])
+AC_MSG_CHECKING([whether ${M4} accepts -I])
+if echo | ${M4} -I. - >/dev/null 2>&1
+then
+	AC_MSG_RESULT(yes)
+	hawk_usable_m4="yes"
+else
+	AC_MSG_RESULT(no)
+	hawk_usable_m4="no"
+fi
+AM_CONDITIONAL(USABLE_M4, test "x${hawk_usable_m4}" = "xyes")
+
 dnl initialize libtool
 LT_INIT
 AC_SUBST(LIBTOOL_DEPS)
+
+dnl the file name suffix of a shared library as libtool names it.
+dnl e.g. .so on most systems, .sl on hp-ux pa-risc, .dylib on mac os x.
+dnl modules are not linked with -module, hence module=no.
+hawk_save_module="$module"
+module=no
+eval HAWK_SHLIB_EXT=\"$shrext_cmds\"
+module="$hawk_save_module"
+test -n "$HAWK_SHLIB_EXT" || HAWK_SHLIB_EXT=".so"
+AC_SUBST(HAWK_SHLIB_EXT)
 
 dnl overrides the default CFLAGS setting
 if test "$ac_test_CFLAGS" != "set"
@@ -332,7 +361,7 @@ fi
 AC_CHECK_HEADERS([stddef.h wchar.h wctype.h errno.h signal.h fcntl.h dirent.h])
 AC_CHECK_HEADERS([time.h sys/time.h utime.h spawn.h execinfo.h ucontext.h])
 AC_CHECK_HEADERS([sys/resource.h sys/wait.h sys/syscall.h sys/ioctl.h sys/sysctl.h])
-AC_CHECK_HEADERS([dlfcn.h ltdl.h sys/mman.h])
+AC_CHECK_HEADERS([dlfcn.h dl.h ltdl.h sys/mman.h])
 AC_CHECK_HEADERS([sys/devpoll.h sys/epoll.h poll.h sys/event.h sys/select.h])
 AC_CHECK_HEADERS([netinet/in.h sys/un.h netpacket/packet.h net/if.h net/if_dl.h net/route.h], [], [], [
 	#include <sys/types.h>
@@ -409,6 +438,16 @@ AC_SEARCH_LIBS([dlopen], [dl dld], [
 	then
 		DL_LIBS=""
 	fi
+], [
+	dnl hp-ux 10.20 has no dlopen(). it loads a shared library with shl_load().
+	AC_SEARCH_LIBS([shl_load], [dld], [
+		AC_DEFINE([HAVE_SHL_LOAD], [1], [shl_load() is available])
+		DL_LIBS="$ac_cv_search_shl_load"
+		if test "x${DL_LIBS}" = "xnone required"
+		then
+			DL_LIBS=""
+		fi
+	])
 ])
 LIBS="$save_LIBS"
 AC_SUBST(DL_LIBS)
@@ -608,6 +647,38 @@ AC_RUN_IFELSE([AC_LANG_SOURCE([[#include <string.h>
 	 	AC_MSG_RESULT(unknown)
 		AC_DEFINE([HAVE_STRFTIME_SMALL_Z], [1], [strftime supports %z])
 ])
+
+dnl the draft posix versions of localtime_r() and gmtime_r(), as found on
+dnl hp-ux 10.20, return 0 on success instead of the pointer to the result.
+dnl redeclaring them to return int conflicts with the posix declarations.
+if test "x${ac_cv_func_localtime_r}" = "xyes"
+then
+	AC_MSG_CHECKING([return type of localtime_r()])
+	AC_COMPILE_IFELSE(
+		[AC_LANG_PROGRAM([#include <time.h>
+			extern int localtime_r(const time_t*, struct tm*);], [
+			time_t t = 0; struct tm tm;
+			return localtime_r(&t, &tm);
+		])],
+		[AC_MSG_RESULT(int)
+		 AC_DEFINE([LOCALTIME_R_RETURNS_INT], [1], [localtime_r returns int])],
+		[AC_MSG_RESULT(struct tm*)]
+	)
+fi
+if test "x${ac_cv_func_gmtime_r}" = "xyes"
+then
+	AC_MSG_CHECKING([return type of gmtime_r()])
+	AC_COMPILE_IFELSE(
+		[AC_LANG_PROGRAM([#include <time.h>
+			extern int gmtime_r(const time_t*, struct tm*);], [
+			time_t t = 0; struct tm tm;
+			return gmtime_r(&t, &tm);
+		])],
+		[AC_MSG_RESULT(int)
+		 AC_DEFINE([GMTIME_R_RETURNS_INT], [1], [gmtime_r returns int])],
+		[AC_MSG_RESULT(struct tm*)]
+	)
+fi
 
 AC_MSG_CHECKING([return type of unsetenv()])
 AC_COMPILE_IFELSE(

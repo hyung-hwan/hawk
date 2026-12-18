@@ -90,7 +90,7 @@ POST_UNINSTALL = :
 build_triplet = @build@
 host_triplet = @host@
 @MACOSX_TRUE@@WIN32_FALSE@am__append_1 = -DHAWK_DEFAULT_MODPOSTFIX=\".dylib\"
-@MACOSX_FALSE@@WIN32_FALSE@am__append_2 = -DHAWK_DEFAULT_MODPOSTFIX=\".so\"
+@MACOSX_FALSE@@WIN32_FALSE@am__append_2 = -DHAWK_DEFAULT_MODPOSTFIX=\"$(HAWK_SHLIB_EXT)\"
 @ENABLE_LIBLTDL_TRUE@am__append_3 = $(LTDLINCL)
 @ENABLE_LIBLTDL_TRUE@am__append_4 = $(LTDL_LIBS)
 @ENABLE_LIBLTDL_FALSE@am__append_5 = $(DL_LIBS)
@@ -584,6 +584,7 @@ HAVE_CXX = @HAVE_CXX@
 HAVE_CXX11 = @HAVE_CXX11@
 HAWK_PROJECT_AUTHOR = @HAWK_PROJECT_AUTHOR@
 HAWK_PROJECT_URL = @HAWK_PROJECT_URL@
+HAWK_SHLIB_EXT = @HAWK_SHLIB_EXT@
 HOMELANGDIR = @HOMELANGDIR@
 INSTALL = @INSTALL@
 INSTALL_DATA = @INSTALL_DATA@
@@ -603,6 +604,7 @@ LN_S = @LN_S@
 LTDL_LIBS = @LTDL_LIBS@
 LTLIBOBJS = @LTLIBOBJS@
 LT_SYS_LIBRARY_PATH = @LT_SYS_LIBRARY_PATH@
+M4 = @M4@
 MAKEINFO = @MAKEINFO@
 MANIFEST_TOOL = @MANIFEST_TOOL@
 MEMCACHED_LIBS = @MEMCACHED_LIBS@
@@ -739,7 +741,6 @@ BUILT_SOURCES = \
 	hawk-str.h \
 	utl-str.c
 
-M4 = m4
 pkginclude_HEADERS = hawk.h hawk-arr.h hawk-aux.h hawk-chr.h \
 	hawk-cli.h hawk-cmn.h hawk-cut.h hawk-dir.h hawk-ecs.h \
 	hawk-fio.h hawk-fmt.h hawk-gem.h hawk-glob.h hawk-htb.h \
@@ -2267,14 +2268,17 @@ install-data-hook:
 uninstall-hook:
 	@rm -f "$(DESTDIR)$(pkgincludedir)/hawk-cfg.h"
 
-gem-glob.c: gem-glob.m4 gem-glob.c.m4
-	$(M4) -I$(srcdir) $(srcdir)/gem-glob.c.m4 > $(srcdir)/gem-glob.c
+@USABLE_M4_TRUE@gem-glob.c: gem-glob.m4 gem-glob.c.m4
+@USABLE_M4_TRUE@	$(M4) -I$(srcdir) $(srcdir)/gem-glob.c.m4 > $(srcdir)/gem-glob.c.tmp
+@USABLE_M4_TRUE@	mv $(srcdir)/gem-glob.c.tmp $(srcdir)/gem-glob.c
 
-hawk-str.h: utl-str.m4 hawk-str.h.m4
-	$(M4) -I$(srcdir) $(srcdir)/hawk-str.h.m4 > $(srcdir)/hawk-str.h
+@USABLE_M4_TRUE@hawk-str.h: utl-str.m4 hawk-str.h.m4
+@USABLE_M4_TRUE@	$(M4) -I$(srcdir) $(srcdir)/hawk-str.h.m4 > $(srcdir)/hawk-str.h.tmp
+@USABLE_M4_TRUE@	mv $(srcdir)/hawk-str.h.tmp $(srcdir)/hawk-str.h
 
-utl-str.c: utl-str.m4 utl-str.c.m4
-	$(M4) -I$(srcdir) $(srcdir)/utl-str.c.m4 > $(srcdir)/utl-str.c
+@USABLE_M4_TRUE@utl-str.c: utl-str.m4 utl-str.c.m4
+@USABLE_M4_TRUE@	$(M4) -I$(srcdir) $(srcdir)/utl-str.c.m4 > $(srcdir)/utl-str.c.tmp
+@USABLE_M4_TRUE@	mv $(srcdir)/utl-str.c.tmp $(srcdir)/utl-str.c
 
 # Tell versions [3.59,3.63) of GNU make to not export all variables.
 # Otherwise a system limit (for SysV at least) may be exceeded.

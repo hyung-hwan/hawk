@@ -524,8 +524,14 @@ static ssize_t empty_datagram (int fd, void* buf, size_t size, int flags, struct
 	{
 		/* Seed stale address storage so ignoring a zero address length fails
 		 * deterministically, without relying on stack layout or Valgrind. */
-		peer.sin_port = htons(1234);
-		peer.sin_addr.s_addr = htonl(0xcb007107); /* 203.0.113.7 */
+		/* hawk_hton16()/hawk_hton32() rather than htons()/htonl(). the hp-ux
+		 * 10.20 headers define _XOPEN_SOURCE_EXTENDED themselves, which hides
+		 * the macro forms <netinet/in.h> otherwise gives a big-endian machine
+		 * and leaves calls to functions its libc does not carry - the compile
+		 * warns about an implicit declaration and the link fails. the library
+		 * uses the hawk forms throughout, so the fixture follows it. */
+		peer.sin_port = hawk_hton16(1234);
+		peer.sin_addr.s_addr = hawk_hton32(0xcb007107); /* 203.0.113.7 */
 		HAWK_MEMCPY(addr, &peer, HAWK_SIZEOF(peer));
 		*len = 0;
 		if (recv_no_address == 1) { ((char*)buf)[0] = 'Z'; return 1; }
@@ -1092,7 +1098,7 @@ int hawk_test_sys_probe (hawk_rtx_t* rtx, const hawk_fnc_info_t* fi)
 		if (socket_count == 0 || getsockname(socket_handles[socket_count - 1], (struct sockaddr*)&addr, &len) != 0) goto address_error;
 		/* This fixture binds IPv4 loopback. Avoid depending on cross-configure's
 		 * HAWK_AF_* values when reporting the dynamically assigned port. */
-		hawk_rtx_fmttooocstr(rtx, buf, HAWK_COUNTOF(buf), HAWK_T("127.0.0.1:%u"), (unsigned int)ntohs(addr.sin_port));
+		hawk_rtx_fmttooocstr(rtx, buf, HAWK_COUNTOF(buf), HAWK_T("127.0.0.1:%u"), (unsigned int)hawk_ntoh16(addr.sin_port));
 		val = hawk_rtx_makestrvalwithoocstr(rtx, buf);
 		hawk_rtx_freevalbcstr(rtx, arg, name);
 		if (!val) return -1;

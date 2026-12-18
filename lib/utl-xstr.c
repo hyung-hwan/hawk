@@ -684,19 +684,30 @@ hawk_oow_t hawk_subst_for_bcstr_to_bcstr (hawk_bch_t* buf, hawk_oow_t bsz, const
  */
 #define FLT_MAX_EXPONENT 511
 
+
+/*
+ * Table giving binary powers of 10. Entry is 10^2^i.
+ * Used to convert decimal exponents into floating-point numbers.
+ */
+/* The entries are double constants and hold only double precision, so a
+ * double table loses nothing over a hawk_flt_t (long double) one. It is
+ * also addressed by a power-of-two element size, which a long double table
+ * is not: on sco openserver gcc miscompiles the powers_of_10[i] access to a
+ * 12-byte static-local long double array in a PIC (shared library) build,
+ * reading powers_of_10[1] and beyond from the wrong address and turning a
+ * literal like 1.25 into -nan. *d is promoted to hawk_flt_t at the multiply
+ * below, so the arithmetic is unchanged. */
+/*static const hawk_flt_t powers_of_10[] =*/
+static const double powers_of_10[] =
+{
+	10.,    100.,   1.0e4,   1.0e8,   1.0e16,
+	1.0e32, 1.0e64, 1.0e128, 1.0e256
+};
+
 hawk_flt_t hawk_uchars_to_flt (const hawk_uch_t* str, hawk_oow_t len, const hawk_uch_t** endptr, int stripspc)
 {
-	/*
-	 * Table giving binary powers of 10. Entry is 10^2^i.
-	 * Used to convert decimal exponents into floating-point numbers.
-	 */
-	static hawk_flt_t powers_of_10[] =
-	{
-		10.,    100.,   1.0e4,   1.0e8,   1.0e16,
-		1.0e32, 1.0e64, 1.0e128, 1.0e256
-	};
-
-	hawk_flt_t fraction, dbl_exp, * d;
+	hawk_flt_t fraction, dbl_exp;
+	const double* d;
 	const hawk_uch_t* p, * end;
 	hawk_uci_t c;
 	int exp = 0; /* Exponent read from "EX" field */
@@ -895,17 +906,8 @@ done:
 
 hawk_flt_t hawk_bchars_to_flt (const hawk_bch_t* str, hawk_oow_t len, const hawk_bch_t** endptr, int stripspc)
 {
-	/*
-	 * Table giving binary powers of 10. Entry is 10^2^i.
-	 * Used to convert decimal exponents into floating-point numbers.
-	 */
-	static hawk_flt_t powers_of_10[] =
-	{
-		10.,    100.,   1.0e4,   1.0e8,   1.0e16,
-		1.0e32, 1.0e64, 1.0e128, 1.0e256
-	};
-
-	hawk_flt_t fraction, dbl_exp, * d;
+	hawk_flt_t fraction, dbl_exp;
+	const double* d;
 	const hawk_bch_t* p, * end;
 	hawk_bci_t c;
 	int exp = 0; /* Exponent read from "EX" field */

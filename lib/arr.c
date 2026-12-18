@@ -71,19 +71,21 @@ static HAWK_INLINE slot_t* alloc_slot (hawk_arr_t* arr, void* dptr, hawk_oow_t d
 	}
 	else if (arr->style->copier == HAWK_ARR_COPIER_INLINE)
 	{
-		hawk_oow_t nbytes;
+		hawk_oow_t nbytes, xtnpos;
 
-		HAWK_ASSERT(arr->inline_slot_xtnsize <= HAWK_TYPE_MAX(hawk_oow_t) - HAWK_SIZEOF(slot_t));
-		HAWK_ASSERT(dlen <= (HAWK_TYPE_MAX(hawk_oow_t) - HAWK_SIZEOF(slot_t) - arr->inline_slot_xtnsize) / arr->scale);
+		HAWK_ASSERT(arr->inline_slot_xtnsize <= HAWK_TYPE_MAX(hawk_oow_t) - HAWK_SIZEOF(slot_t) - HAWK_ARR_XTN_ALIGN);
+		HAWK_ASSERT(dlen <= (HAWK_TYPE_MAX(hawk_oow_t) - HAWK_SIZEOF(slot_t) - HAWK_ARR_XTN_ALIGN - arr->inline_slot_xtnsize) / arr->scale);
 
 		nbytes = TOB(arr, dlen);
-		n = (slot_t*)hawk_gem_allocmem(arr->gem, HAWK_SIZEOF(slot_t) + nbytes + arr->inline_slot_xtnsize);
+		/* place the extension area at an aligned position. see HAWK_ARR_DXTN() */
+		xtnpos = (arr->inline_slot_xtnsize > 0)? HAWK_ALIGN(nbytes, HAWK_ARR_XTN_ALIGN): nbytes;
+		n = (slot_t*)hawk_gem_allocmem(arr->gem, HAWK_SIZEOF(slot_t) + xtnpos + arr->inline_slot_xtnsize);
 		if (HAWK_UNLIKELY(!n)) return HAWK_NULL;
 
 		HAWK_MEMCPY(n + 1, dptr, nbytes); /* copy data contents */
 		DPTR(n) = n + 1;
 		if (arr->inline_slot_xtnsize > 0)
-			HAWK_MEMSET((hawk_uint8_t*)DPTR(n) + nbytes, 0, arr->inline_slot_xtnsize);
+			HAWK_MEMSET((hawk_uint8_t*)DPTR(n) + xtnpos, 0, arr->inline_slot_xtnsize);
 	}
 	else
 	{

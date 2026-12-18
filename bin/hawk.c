@@ -67,6 +67,9 @@
 #	elif defined(HAVE_DLFCN_H)
 #		include <dlfcn.h>
 #		define USE_DLFCN
+#	elif defined(HAVE_DL_H) && defined(HAVE_SHL_LOAD)
+#		include <dl.h>
+#		define USE_SHL
 #	else
 #		error UNSUPPORTED DYNAMIC LINKER
 #	endif

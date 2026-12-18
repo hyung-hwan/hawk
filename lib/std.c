@@ -63,6 +63,10 @@
 #	elif defined(HAVE_DLFCN_H)
 #		include <dlfcn.h>
 #		define USE_DLFCN
+#	elif defined(HAVE_DL_H) && defined(HAVE_SHL_LOAD)
+		/* hp-ux 10.20 */
+#		include <dl.h>
+#		define USE_SHL
 #	else
 #		error UNSUPPORTED DYNAMIC LINKER
 #	endif
@@ -571,7 +575,7 @@ void* hawk_stdmodopen (hawk_t* hawk, const hawk_mod_spec_t* spec)
 		return h;
 	}
 
-#elif defined(USE_DLFCN)
+#elif defined(USE_DLFCN) || defined(USE_SHL)
 	if (spec)
 	{
 		void* h;
@@ -601,8 +605,15 @@ void* hawk_stdmodopen (hawk_t* hawk, const hawk_mod_spec_t* spec)
 		#endif
 		if (!modpath) return HAWK_NULL;
 
+	#if defined(USE_SHL)
+		/* BIND_NONFATAL makes shl_load() return an error rather than
+		 * abort the program when a symbol cannot be resolved */
+		h = (void*)shl_load(modpath, BIND_IMMEDIATE | BIND_NONFATAL, 0L);
+		if (!h) hawk_seterrnum(hawk, HAWK_NULL, hawk_syserr_to_errnum(errno));
+	#else
 		h = dlopen(modpath, RTLD_NOW | RTLD_LOCAL);
 		if (!h) hawk_seterrfmt(hawk, HAWK_NULL, HAWK_ESYSERR, HAWK_T("%hs"), dlerror());
+	#endif
 
 		hawk_freemem(hawk, modpath);
 
@@ -610,10 +621,15 @@ void* hawk_stdmodopen (hawk_t* hawk, const hawk_mod_spec_t* spec)
 	}
 	else
 	{
+	#if defined(USE_SHL)
+		/* the main program. hawk_stdmodclose() doesn't unload it */
+		return (void*)PROG_HANDLE;
+	#else
 		void* h;
 		h = dlopen(NULL, RTLD_NOW | RTLD_LOCAL);
 		if (!h) hawk_seterrfmt(hawk, HAWK_NULL, HAWK_ESYSERR, HAWK_T("%hs"), dlerror());
 		return h;
+	#endif
 	}
 #else
 	hawk_seterrnum(hawk, HAWK_NULL, HAWK_ENOIMPL);
@@ -633,6 +649,8 @@ void hawk_stdmodclose(hawk_t* hawk, void* handle)
 	if (handle != GetModuleHandle(HAWK_NULL))  FreeModule (handle);
 #elif defined(USE_DLFCN)
 	dlclose(handle);
+#elif defined(USE_SHL)
+	if ((shl_t)handle != PROG_HANDLE) shl_unload((shl_t)handle);
 #else
 	/* nothing to do */
 #endif
@@ -676,6 +694,18 @@ void* hawk_stdmodgetsym (hawk_t* hawk, void* handle, const hawk_ooch_t* name)
 #elif defined(USE_DLFCN)
 	s = dlsym(handle, mname);
 	if (!s) hawk_seterrfmt(hawk, HAWK_NULL, HAWK_ESYSERR, HAWK_T("%hs"), dlerror());
+
+#elif defined(USE_SHL)
+	{
+		/* shl_findsym() takes a pointer to the handle as it may update it
+		 * when the handle is NULL. pass a copy to keep the caller's intact */
+		shl_t sh = (shl_t)handle;
+		if (shl_findsym(&sh, mname, TYPE_UNDEFINED, &s) <= -1)
+		{
+			s = HAWK_NULL;
+			hawk_seterrnum(hawk, HAWK_NULL, hawk_syserr_to_errnum(errno));
+		}
+	}
 
 #else
 	s = HAWK_NULL;
@@ -905,7 +935,7 @@ static void log_write (hawk_t* hawk, hawk_bitmask_t mask, const hawk_ooch_t* msg
 	#else
 		now = time(HAWK_NULL);
 		#if defined(HAVE_LOCALTIME_R)
-		tmp = localtime_r(&now, &tm);
+		tmp = HAWK_LOCALTIME_R(&now, &tm);
 		#else
 		tmp = localtime(&now);
 		#endif

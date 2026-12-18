@@ -27,7 +27,7 @@ CPPFLAGS_PFMOD = -DHAWK_DEFAULT_MODLIBDIRS=\"$(libdir)\" -DHAWK_DEFAULT_MODPREFI
 if MACOSX
 CPPFLAGS_PFMOD += -DHAWK_DEFAULT_MODPOSTFIX=\".dylib\"
 else
-CPPFLAGS_PFMOD += -DHAWK_DEFAULT_MODPOSTFIX=\".so\"
+CPPFLAGS_PFMOD += -DHAWK_DEFAULT_MODPOSTFIX=\"$(HAWK_SHLIB_EXT)\"
 endif
 endif
 
@@ -43,8 +43,9 @@ BUILT_SOURCES = \
 	hawk-str.h \
 	utl-str.c
 
-## you may override M4 with "hawk --m4"
-M4 = m4
+## M4 comes from configure, which looks for a gnu m4 and checks that it takes
+## -I. you may override it with "hawk --m4".
+M4 = @M4@
 
 ##################################################
 # include files to deploy
@@ -385,11 +386,30 @@ install-data-hook:
 uninstall-hook:
 	@rm -f "$(DESTDIR)$(pkgincludedir)/hawk-cfg.h"
 
+## These outputs are kept in the repository, so a build needs m4 only when an
+## .m4 input is newer than what was generated from it. That happens on a
+## machine where the inputs are edited, not on an old box kept for porting,
+## which may carry only a system v m4 that rejects -I. configure sets
+## USABLE_M4 from an actual trial, and where there is no usable m4 these rules
+## are left out altogether: make then finds the generated file already present
+## and up to date enough to use, which it is.
+##
+## Each recipe writes a temporary and renames it, rather than redirecting onto
+## the target. The shell truncates a redirection target before it runs the
+## command, so redirecting straight onto $(srcdir)/hawk-str.h destroys the
+## checked-in copy the moment m4 fails - and because m4 fails before writing
+## anything, what is left is an empty header and a build that fails somewhere
+## else entirely.
+if USABLE_M4
 gem-glob.c: gem-glob.m4 gem-glob.c.m4
-	$(M4) -I$(srcdir) $(srcdir)/gem-glob.c.m4 > $(srcdir)/gem-glob.c
+	$(M4) -I$(srcdir) $(srcdir)/gem-glob.c.m4 > $(srcdir)/gem-glob.c.tmp
+	mv $(srcdir)/gem-glob.c.tmp $(srcdir)/gem-glob.c
 
 hawk-str.h: utl-str.m4 hawk-str.h.m4
-	$(M4) -I$(srcdir) $(srcdir)/hawk-str.h.m4 > $(srcdir)/hawk-str.h
+	$(M4) -I$(srcdir) $(srcdir)/hawk-str.h.m4 > $(srcdir)/hawk-str.h.tmp
+	mv $(srcdir)/hawk-str.h.tmp $(srcdir)/hawk-str.h
 
 utl-str.c: utl-str.m4 utl-str.c.m4
-	$(M4) -I$(srcdir) $(srcdir)/utl-str.c.m4 > $(srcdir)/utl-str.c
+	$(M4) -I$(srcdir) $(srcdir)/utl-str.c.m4 > $(srcdir)/utl-str.c.tmp
+	mv $(srcdir)/utl-str.c.tmp $(srcdir)/utl-str.c
+endif

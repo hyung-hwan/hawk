@@ -63,6 +63,14 @@ typedef enum   hawk_arr_walk_t hawk_arr_walk_t;
 #define HAWK_ARR_DPTR(arr,index)  ((arr)->slot[index]->val.ptr)
 #define HAWK_ARR_DLEN(arr,index)  ((arr)->slot[index]->val.len)
 
+/* the extension area of an inline slot(inline_slot_xtnsize > 0) follows the
+ * data at an offset aligned to HAWK_ARR_XTN_ALIGN. access it with
+ * HAWK_ARR_DXTN() rather than with the data pointer plus the data length.
+ * the data length may not be a multiple of the alignment, which faults on
+ * a cpu that can't access misaligned memory, e.g. pa-risc */
+#define HAWK_ARR_XTN_ALIGN (HAWK_SIZEOF(void*) > HAWK_SIZEOF(double)? HAWK_SIZEOF(void*): HAWK_SIZEOF(double))
+#define HAWK_ARR_DXTN(arr,index)  ((void*)((hawk_uint8_t*)HAWK_ARR_DPTR(arr,index) + HAWK_ALIGN(HAWK_ARR_DLEN(arr,index) * (arr)->scale, HAWK_ARR_XTN_ALIGN)))
+
 #define HAWK_ARR_CAPA_ALIGN (64)
 
 /**
